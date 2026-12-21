@@ -64,7 +64,8 @@ struct KeyboardChoice: Identifiable, Equatable {
     static func enabled() -> [Self] {
         sources().compactMap { source in
             guard let id = string(source, kTISPropertyInputSourceID),
-                let name = string(source, kTISPropertyLocalizedName) else { return nil }
+                let name = string(source, kTISPropertyLocalizedName)
+            else { return nil }
             return Self(id: id, name: name)
         }
     }
@@ -73,9 +74,11 @@ struct KeyboardChoice: Identifiable, Equatable {
     }
     func select() -> Bool {
         // Recheck the list in case this source was removed while the menu was open.
-        guard let source = Self.sources().first(where: {
-            Self.string($0, kTISPropertyInputSourceID) == id
-        }) else { return false }
+        guard
+            let source = Self.sources().first(where: {
+                Self.string($0, kTISPropertyInputSourceID) == id
+            })
+        else { return false }
         return TISSelectInputSource(source) == noErr
     }
 }
@@ -107,9 +110,16 @@ struct KeyboardStatus: View {
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
         .accessibilityLabel(m.keyboard.label + ", switch keyboard")
         .help("Switch keyboards or open Keyboard Settings").settingsTarget("keyboard-status")
-        .alert("Keyboard unavailable", isPresented: Binding(
-            get: { failure != nil }, set: { if !$0 { failure = nil } }
-        )) { Button("OK") { failure = nil } } message: { Text(failure ?? "") }
+        .alert(
+            "Keyboard unavailable",
+            isPresented: Binding(
+                get: { failure != nil }, set: { if !$0 { failure = nil } }
+            )
+        ) {
+            Button("OK") { failure = nil }
+        } message: {
+            Text(failure ?? "")
+        }
     }
 }
 

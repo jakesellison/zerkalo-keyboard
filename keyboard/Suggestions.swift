@@ -12,6 +12,8 @@ final class SuggestionBar: NSObject {
     private var pending: DispatchWorkItem?
     private var onPick: ((Int) -> Void)?
     private var onToggle: (() -> Void)?
+    private(set) var addButton: NSButton?
+    private var cancelButton: NSButton?
     private(set) var disclosure: NSButton?
     private var generation = 0
     private var window: NSPanel?
@@ -47,6 +49,7 @@ final class SuggestionBar: NSObject {
         pending = nil
         onPick = nil
         onToggle = nil
+        addButton = nil; cancelButton = nil
         disclosure = nil
         buttons.removeAll()
         if visible { window?.orderOut(nil) }
@@ -166,7 +169,8 @@ final class SuggestionBar: NSObject {
         onToggle?()
     }
     @objc private func choose(_ button: NSButton) {
-        guard buttons.contains(where: { $0 === button }) else { return }
+        guard button === addButton || button === cancelButton || buttons.contains(where: { $0 === button })
+        else { return }
         onPick?(button.tag)
     }
     private func render(_ model: Suggestions, anchor: NSRect, reviewing: Bool) {
@@ -182,6 +186,7 @@ final class SuggestionBar: NSObject {
         let size = row.frame.size
         buttons = row.buttons
         disclosure = row.disclosure
+        addButton = row.addButton; cancelButton = row.cancelButton
         let fallback = NSRect(
             x: bounds.midX - size.width / 2 + 6, y: bounds.minY + size.height + 42, width: 1, height: 1)
         let frame = Self.frame(size: size, anchor: positioned ? anchor : fallback, screen: bounds)

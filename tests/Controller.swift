@@ -434,6 +434,59 @@ func exerciseController() {
     check(!view.hasMarkedText() && view.string == "hello", "navigation commits")
     clear()
     let bar = controller.bar
+    do {
+        let file = controller.dictionaryURL
+        defer { try? FileManager.default.removeItem(at: file) }
+        let oldSettings = controller.state.settings
+        controller.state.settings.panels = .full
+        check(!send("", 48), "Tab stays native without an active suggestion")
+        type("miu,il")
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.15))
+        let draft = view.string
+        check(bar.addButton != nil && send("", 48), "Tab focuses Add word")
+        check(bar.addButton?.title == "Add word ⌘", "focused action label")
+        func tapForWord() {
+            send("", 54, .command, .flagsChanged)
+            send("", 54, [], .flagsChanged)
+        }
+        tapForWord()
+        check(bar.addButton?.title == "Save ⌘", "tap Command to enter literal editor")
+        type("Test")
+        check(view.string == draft && send("", 53) && view.string == draft, "Escape retains original draft")
+        check(!FileManager.default.fileExists(atPath: file.path), "cancel never saves")
+        bar.addButton?.performClick(nil)
+        type("Vercx")
+        check(send("", 51), "literal editor Backspace")
+        type("el")
+        if let row = bar.addButton?.superview, let image = row.bitmapImageRepForCachingDisplay(in: row.bounds) {
+            row.cacheDisplay(in: row.bounds, to: image)
+            try! image.representation(using: .png, properties: [:])!.write(
+                to: URL(fileURLWithPath: "build/add-word.png"))
+        }
+        tapForWord()
+        check(view.string == "Vercel" && !view.hasMarkedText(), "Save replaces just the draft")
+        check(try! String(contentsOf: file, encoding: .utf8) == "Vercel\n", "exact case")
+        let again = try! PersonalWords.add("Vercel", to: file)
+        check(again == "Vercel\n", "duplicate does not append")
+        check((try? PersonalWords.add("more words", to: file)) == nil, "reject phrases")
+        clear(); type("miu,il ")
+        check(view.string == "Vercel ", "next use reads the new word")
+        clear()
+        try! String(repeating: "a", count: 20000).write(to: file, atomically: true, encoding: .utf8)
+        check((try? PersonalWords.add("New", to: file)) == nil, "dictionary limit")
+        check(try! String(contentsOf: file, encoding: .utf8).count == 20000, "failure preserves original")
+        type("uuuuuuuu")
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.15))
+        check(bar.addButton != nil, "unknown names still offer Add word")
+        bar.addButton?.performClick(nil)
+        type("Unsaved")
+        controller.commitComposition(view)
+        check(view.string == "uuuuuuuu" && !bar.visible, "loss of focus discards literal spelling")
+        clear()
+        controller.state.settings = oldSettings
+        controller.state.engine.applyVocabulary("")
+        print("Add word, literal draft, cancellation, save, casing, deduplication and size limit passed")
+    }
     type("puikijy")
     RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.14))
     check(

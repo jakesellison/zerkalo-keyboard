@@ -674,6 +674,25 @@ func runChecks(_ app: AppDelegate) {
                     characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code)!)
         }
     }
+    let previousPanel = m.settings.panels
+    m.settings.panels = .full
+    m.reset(); m.start(); keys("miu,il")
+    w.sendEvent(
+        NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil,
+            characters: "\t", charactersIgnoringModifiers: "\t", isARepeat: false, keyCode: 48)!)
+    check(m.entry.phase == .focused, "Free typing focuses Add word")
+    tapModifier(54, .command)
+    keys("Vercel")
+    render("dictionary-entry")
+    check(m.entry.word == "Vercel", "literal input with both hands")
+    tapModifier(54, .command)
+    check(m.currentText == "Vercel" && m.vocabulary == "Vercel\n" && !m.dirty, "saved in Free typing")
+    try? FileManager.default.removeItem(at: m.testDictionary)
+    m.composer.engine.applyVocabulary("")
+    m.settings.panels = previousPanel
+    m.reset(); m.start()
     keys("hillo"); tapModifier(61, .option)
     check(m.pad != nil && m.hasDraft, "Option opens the pad without accepting")
     render("numbers")

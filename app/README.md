@@ -2,6 +2,12 @@
 
 Zerkalo opens to **Typing** under **Keyboard**. To practice, choose **Practice**, **Results** or **History** under **Lab**. The **Keyboard** section manages typing preferences, your dictionary and app rules. From the repository root, run `make app` to build the complete app in `build/Applications/Zerkalo.app`.
 
+Click **Zerkalo active** at the bottom of the window to switch to another enabled keyboard. Click **Zerkalo inactive** to switch back. The menu also opens macOS Keyboard Settings.
+
+## Add a word
+
+In Free typing or another app, click **+** on a current-word suggestion panel. You can also press Tab while the panel is visible, then tap Command on your typing side. Type one word with both hands, using up to 48 letters A–Z. Tap Command again, press Return or click **Save** to replace the draft and add the exact spelling to Dictionary. Escape keeps the old draft. Guided exercises keep their original choices.
+
 ## First launch
 
 The [welcome sheet](Welcome.swift) uses the same hand mapping as the keyboard. Choose a hand, type or click each highlighted key and press Space. The example stays separate from your scores, History and correction profile. Open **Zerkalo → Welcome to Zerkalo** to replay it. Existing users who already configured the keyboard skip it automatically.

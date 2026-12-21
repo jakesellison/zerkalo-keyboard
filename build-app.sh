@@ -30,7 +30,7 @@ fi
 cp engine/{engine.js,words.txt,Credits.txt,context.json} assets/Zerkalo.icns "$app/Resources"
 menu=assets/ZerkaloTemplate.imageset
 tiffutil -cathidpicheck "$menu/ZerkaloTemplate.png" "$menu/ZerkaloTemplate@2x.png" -out "$app/Resources/ZerkaloTemplate.tiff"
-swiftc -module-cache-path build/cache engine/Core.swift engine/Settings.swift engine/WordChoices.swift "${sources[@]}" "${args[@]}" -o "$app/MacOS/Zerkalo"
+swiftc -module-cache-path build/cache engine/Core.swift engine/Settings.swift engine/WordChoices.swift engine/PersonalWord.swift "${sources[@]}" "${args[@]}" -o "$app/MacOS/Zerkalo"
 codesign --force -s - --options runtime "build/$name.app"
 codesign --verify --strict "build/$name.app"
 if [[ "$name" == Private/* ]]; then

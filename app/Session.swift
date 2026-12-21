@@ -70,6 +70,49 @@ final class LabModel: ObservableObject {
     func openSearch() { pause(); searching = true }
     @Published var running = false
     @Published var composer = Composer()
+    @Published var entry = WordEntry()
+    var canAddWord: Bool {
+        exercise.isEmpty && running && pad == nil && composer.canAddWord && composer.liveChoices != nil
+            && composer.presentation != .hidden
+    }
+    func entryEvent(_ event: NSEvent) -> Bool {
+        guard entry.active || (event.type == .keyDown && event.keyCode == 48 && canAddWord) else {
+            return false
+        }
+        guard let action = entry.handle(event, hand: settings.typingHand, canFocus: canAddWord) else {
+            return false
+        }
+        applyEntry(action)
+        return action != .pass
+    }
+    private func applyEntry(_ action: WordEntry.Action) {
+        forecast.clear(); prediction = ""
+        switch action {
+        case .cancel, .pass: entry = WordEntry()
+        case .redraw: break
+        case .save:
+            guard !dirty else { entry.error = "Save your Dictionary edits first."; return }
+            do {
+                #if LAB_TEST
+                    let text = try PersonalWords.add(entry.word, to: testDictionary)
+                #else
+                    let text = try PersonalWords.add(entry.word, to: composer.engine.vocabulary)
+                #endif
+                savedWords = text; vocabulary = text
+                composer.engine.applyVocabulary(text)
+                composer.choosePersonalWord(entry.word)
+                entry = WordEntry()
+                skipWord = true
+                commit("Add word")
+            } catch {
+                entry.error =
+                    (error as? PersonalWords.Failure)?.errorDescription ?? "Couldn’t save. Check Dictionary."
+            }
+        }
+    }
+    #if LAB_TEST
+        let testDictionary = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    #endif
     @Published var trials = [Trial]()
     @Published var steps = [Stroke]()
     static let passage =
@@ -461,14 +504,13 @@ final class LabModel: ObservableObject {
         guard vocabulary.count <= 20000 else { issue = "Keep the dictionary under 20,001 characters."; return }
         let url = Engine.shared.vocabulary
         do {
-            try FileManager.default.createDirectory(
-                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            let exists = FileManager.default.fileExists(atPath: url.path)
-            let current = exists ? try String(contentsOf: url, encoding: .utf8) : ""
-            guard current == savedWords else {
-                issue = "The dictionary changed in another editor. Copy your edits before reloading."; return
+            try PersonalWords.update(at: url) { current in
+                guard current == savedWords else {
+                    throw PersonalWords.Failure(
+                        "The dictionary changed in another editor. Copy your edits before reloading.")
+                }
+                return vocabulary
             }
-            try vocabulary.write(to: url, atomically: true, encoding: .utf8)
             loadWords()
         } catch { issue = error.localizedDescription }
     }
@@ -552,6 +594,7 @@ final class LabModel: ObservableObject {
         }
     }
     func pause() {
+        entry = WordEntry()
         pad = nil
         cancelFinish()
         if let start = inputClock {
@@ -681,6 +724,23 @@ final class LabModel: ObservableObject {
     }
     func press(_ key: String, source: String = "keyboard", capital: Bool = false) {
         guard running, page == .practice, !done, !IsSecureEventInputEnabled() else { return }
+        if entry.active {
+            if key == "Esc" { applyEntry(.cancel); return }
+            if key == "⌘" || key == "Return" {
+                let action = entry.activate()
+                applyEntry(action)
+                return
+            }
+            if entry.phase == .editing {
+                if key == "⌫" {
+                    if !entry.word.isEmpty { entry.word.removeLast() }
+                } else if key.count == 1, key.first?.isLetter == true, entry.word.count < 48 {
+                    entry.word += capital ? key.uppercased() : key
+                }
+                return
+            }
+            entry = WordEntry()
+        }
         if exercise.isEmpty && symbolKey(key, capital: capital) { return }
         guard
             (key.count == 1 && "abcdefghijklmnopqrstuvwxyz;,./".contains(key.lowercased()))
@@ -748,7 +808,9 @@ final class LabModel: ObservableObject {
                 composer.choice = composer.readings.dropFirst(2).firstIndex(of: word)
                 commit(key)
             } else {
-                if composer.presentation == .hidden && composer.suggestions != nil {
+                if (composer.presentation == .hidden && composer.suggestions != nil)
+                    || (exercise.isEmpty && composer.canAddWord && composer.liveChoices == nil)
+                {
                     composer.revealed = true
                 } else {
                     composer.cycle()
@@ -787,6 +849,14 @@ final class LabModel: ObservableObject {
         scheduleFinish()
     }
     func pick(_ index: Int) {
+        guard !IsSecureEventInputEnabled() else { return }
+        if index == WordEntry.add && canAddWord {
+            let action = entry.activate()
+            applyEntry(action)
+            return
+        }
+        if index == WordEntry.cancel { entry = WordEntry(); return }
+        entry = WordEntry()
         guard running, !composer.raw.isEmpty, composer.readings.indices.contains(index), index >= 2 else {
             return
         }

@@ -25,6 +25,9 @@ final class PracticeWindow: NSWindow {
             !IsSecureEventInputEnabled()
         else { pending = nil; padShortcut = PadShortcut(); super.sendEvent(event); return }
         let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        if (event.type == .keyDown || event.type == .flagsChanged), lab.entryEvent(event) {
+            pending = nil; padShortcut = PadShortcut(); return
+        }
         if lab.exercise.isEmpty, lab.settings.symbolShortcut != false,
             let action = padShortcut.action(event, hand: lab.settings.typingHand, open: lab.pad != nil)
         {

@@ -141,6 +141,46 @@ final class InputSession {
         return nil
     }
     var state = Composer()
+    private var entry = WordEntry()
+    #if CONTROLLER_TEST
+        var dictionaryURL = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    #else
+        private var dictionaryURL: URL { state.engine.vocabulary }
+    #endif
+
+    private func performEntry(_ action: WordEntry.Action, _ c: IMKTextInput) {
+        thumb = nil; shiftTap = nil; padShortcut = PadShortcut()
+        cancelDeleteTask()
+        stopReview(); forecast.clear(); bar.inline.hide()
+        switch action {
+        case .pass:
+            entry = WordEntry()
+            bar.hide()
+            return
+        case .cancel:
+            entry = WordEntry()
+        case .redraw:
+            break
+        case .save:
+            do {
+                let text = try PersonalWords.add(entry.word, to: dictionaryURL)
+                state.engine.applyVocabulary(text)
+                state.choosePersonalWord(entry.word)
+                entry = WordEntry()
+                bar.hide()
+                remember(state, at: c.markedRange().location)
+                let word = state.finish(space: true)
+                c.insertText(word, replacementRange: noRange)
+                clicked = true; state.literal = true
+                return
+            } catch {
+                entry.error =
+                    (error as? PersonalWords.Failure)?.errorDescription ?? "Couldn’t save. Check Dictionary."
+            }
+        }
+        showChoices(c, immediate: true)
+        if !bar.visible { entry = WordEntry() }
+    }
     let bar = SuggestionBar()
     let forecast = Forecast()
     let noRange = NSRange(location: NSNotFound, length: 0)
@@ -188,13 +228,16 @@ final class InputSession {
         }
     }
     func showChoices(_ c: IMKTextInput, immediate: Bool) {
-        guard !state.normal, var model = state.suggestions else { bar.hide(); return }
-        let style = state.presentation
+        guard !state.normal, var model = state.liveChoices else { bar.hide(); return }
+        if state.canAddWord { model.entry = entry }
+        let style = entry.active ? Composer.Presentation.full : state.presentation
         if style == .hidden && state.inlineEnding == nil { bar.hide(); return }
         let anchor = SuggestionBar.anchor(for: c)
         model.limited = style != .full
-        bar.inline.preview(state.inlineEnding, stem: state.shown, anchor: anchor, client: c) { [weak self] in
-            guard let self, style == .hidden, self.state.suggestions?.words == model.words else { return }
+        bar.inline.preview(
+            entry.active ? nil : state.inlineEnding, stem: state.shown, anchor: anchor, client: c
+        ) { [weak self] in
+            guard let self, style == .hidden, self.state.liveChoices?.words == model.words else { return }
             self.presentChoices(c, model: model, anchor: anchor, immediate: true)
         }
         if style == .hidden { bar.hide(keepingInline: true); return }
@@ -203,9 +246,22 @@ final class InputSession {
     private func presentChoices(_ c: IMKTextInput, model: Suggestions, anchor: NSRect, immediate: Bool) {
         bar.show(model, anchor: anchor, immediate: immediate) { [weak self] index in
             guard let self, !IsSecureEventInputEnabled(),
-                self.state.suggestions?.words == model.words,
-                model.words.indices.contains(index)
+                self.state.liveChoices?.words == model.words
             else { return }
+            if model.entry != nil && index == WordEntry.add {
+                let action = self.entry.activate()
+                self.performEntry(action, c)
+                return
+            }
+            if index == WordEntry.cancel { self.performEntry(.cancel, c); return }
+            guard model.words.indices.contains(index) else { return }
+            if self.state.suggestions == nil && index == 0 {
+                self.entry = WordEntry()
+                self.flush(c, exact: true)
+                self.state.literal = true
+                return
+            }
+            self.entry = WordEntry()
             self.state.choice = index + 2
             if self.state.choosingCapital || self.state.spellingLetters {
                 self.display(c)
@@ -231,6 +287,7 @@ final class InputSession {
         if active { c.insertText(text + (space ? " " : ""), replacementRange: noRange) }
     }
     func commitComposition(_ sender: Any!) {
+        entry = WordEntry()
         afterDeletion = false
         afterWordMark = false
         pad = nil; padShortcut = PadShortcut()
@@ -247,11 +304,20 @@ final class InputSession {
         if e.type == .keyDown { afterWordMark = false; afterDeletion = false }
         if state.settings.correction == .disabled { return false }
         if IsSecureEventInputEnabled() {
+            entry = WordEntry()
             afterDeletion = false
             afterWordMark = false
             pad = nil; padShortcut = PadShortcut(); forecast.clear(); cancelDeleteTask(); clicked = false;
             stopReview(); recent.removeAll(); bar.hide(); state = Composer(settings: state.settings);
             thumb = nil; shiftTap = nil; return false
+        }
+        if entry.active && !bar.visible { entry = WordEntry() }
+        if let action = entry.handle(
+            e, hand: state.settings.typingHand,
+            canFocus: bar.visible && bar.addButton != nil && pad == nil && !reviewing && state.canAddWord)
+        {
+            performEntry(action, c)
+            if action != .pass { return e.type == .keyDown }
         }
         if state.settings.symbolShortcut != false, let handled = handlePad(e, c) { return handled }
         if state.settings.undoShift && e.type == .flagsChanged && e.keyCode == state.settings.typingHand.shift {
@@ -311,7 +377,10 @@ final class InputSession {
                                 stopReview()
                             }
                         } else if !state.raw.isEmpty {
-                            if state.suggestions != nil, state.presentation == .hidden, !bar.visible {
+                            if !bar.visible
+                                && ((state.suggestions != nil && state.presentation == .hidden)
+                                    || (state.suggestions == nil && state.canAddWord))
+                            {
                                 state.revealed = true
                                 showChoices(c, immediate: true)
                             } else {

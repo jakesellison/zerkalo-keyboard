@@ -35,8 +35,10 @@ struct Passage: Equatable {
         let shown = m.visibleDraft
         let display = draft.presentation
         var visible =
-            running && m.pad == nil && !draft.hasTerminator && display != .hidden ? draft.suggestions : nil
+            running && m.pad == nil && !draft.hasTerminator && display != .hidden
+            ? (guided ? draft.suggestions : draft.liveChoices) : nil
         visible?.limited = display == .compact && (m.alternativeTarget ?? 2) < 4
+        if visible != nil && !guided && draft.canAddWord { visible?.entry = m.entry }
         choices = visible
         targetIndex = m.alternativeTarget.map { $0 - 2 }
         if !shown.isEmpty {
@@ -139,10 +141,12 @@ final class PassageText: NSTextView {
     private let choiceGap: CGFloat = 6
 
     @objc private func choose(_ sender: NSButton) {
-        guard sender.superview === choiceRow, let snapshot,
-            snapshot.choices?.words.indices.contains(sender.tag) == true
-        else { return }
-        pick?(sender.tag + 2)
+        guard sender.superview === choiceRow, let snapshot else { return }
+        if sender === choiceRow?.addButton || sender === choiceRow?.cancelButton {
+            pick?(sender.tag)
+        } else if snapshot.choices?.words.indices.contains(sender.tag) == true {
+            pick?(sender.tag + 2)
+        }
     }
     private func updateChoices() {
         choiceRow?.removeFromSuperview()

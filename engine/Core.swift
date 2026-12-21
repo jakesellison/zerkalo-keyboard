@@ -442,6 +442,7 @@ struct Composer {
 }
 
 struct Suggestions: Equatable {
+    var entry: WordEntry? = nil
     let words: [String]
     let selected: Int
     var original: Int? = nil
