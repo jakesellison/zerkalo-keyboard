@@ -256,10 +256,12 @@ struct RootView: View {
             }.padding(.leading, sidebar ? 0 : 8).padding(.trailing, 8)
             HStack(spacing: 7) {
                 Spacer()
-                if m.page != .typing || m.keyboard.enabled {
+                if m.keyboard.enabled {
+                    KeyboardStatus(m: m)
+                } else if m.page != .typing {
                     Button(action: m.openSetup) {
                         HStack(spacing: 7) {
-                            Circle().fill(m.keyboard == .active ? mint : muted).frame(width: 6, height: 6)
+                            Circle().fill(muted).frame(width: 6, height: 6)
                             Text(m.keyboard.label)
                             Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
                         }.frame(height: 30).contentShape(Rectangle())

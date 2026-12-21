@@ -56,6 +56,21 @@ func runChecks(_ app: AppDelegate) {
     precondition(
         practiceFrames["switch-Smart Caps"] != nil && practiceFrames["switch-Learn from Practice"] != nil
             && practiceFrames["switch-Learned assistance"] != nil)
+    let zerkalo = KeyboardChoice(id: KeyboardSetup.identifier, name: "Zerkalo")
+    let other = KeyboardChoice(id: "test.other", name: "Other keyboard")
+    for state in KeyboardSetup.allCases {
+        precondition(zerkalo.offered(when: state) == (state == .enabled))
+        precondition(other.offered(when: state) == (state == .active))
+    }
+    precondition(!other.select(), "A missing source must not change the keyboard")
+    model.keyboardChoices = [zerkalo, other]
+    model.keyboard = .active
+    capture(.typing, "zerkalo-active.png")
+    precondition(practiceFrames["keyboard-status"]!.width > 80)
+    model.keyboard = .enabled
+    capture(.practice, "zerkalo-inactive.png")
+    model.keyboard = .missing
+    model.keyboardChoices = []
     var demo = Settings()
     var patterns = PracticeProfile()
     patterns.substitutions = ["x,": 0.45, "v,": 0.16]

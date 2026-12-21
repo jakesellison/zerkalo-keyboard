@@ -19,6 +19,9 @@ enum KeyboardSetup: CaseIterable {
         }
     }
 
+    static func openSettings() -> Bool {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension")!)
+    }
     static var isSelected: Bool {
         let current = TISCopyCurrentKeyboardInputSource().takeRetainedValue()
         guard let ptr = TISGetInputSourceProperty(current, kTISPropertyInputSourceID) else { return false }
@@ -38,6 +41,75 @@ enum KeyboardSetup: CaseIterable {
         if listed(false) { return .enabled }
         if listed(true) { return .available }
         return Bundle(url: installedURL)?.bundleIdentifier == identifier ? .unregistered : .missing
+    }
+}
+
+struct KeyboardChoice: Identifiable, Equatable {
+    let id: String
+    let name: String
+
+    private static func sources() -> [TISInputSource] {
+        let filter: [String: Any] = [
+            kTISPropertyInputSourceCategory as String: kTISCategoryKeyboardInputSource as String,
+            kTISPropertyInputSourceIsSelectCapable as String: true,
+            kTISPropertyInputSourceIsEnabled as String: true,
+        ]
+        return TISCreateInputSourceList(filter as CFDictionary, false)?.takeRetainedValue()
+            as? [TISInputSource] ?? []
+    }
+    private static func string(_ source: TISInputSource, _ key: CFString) -> String? {
+        guard let pointer = TISGetInputSourceProperty(source, key) else { return nil }
+        return Unmanaged<CFString>.fromOpaque(pointer).takeUnretainedValue() as String
+    }
+    static func enabled() -> [Self] {
+        sources().compactMap { source in
+            guard let id = string(source, kTISPropertyInputSourceID),
+                let name = string(source, kTISPropertyLocalizedName) else { return nil }
+            return Self(id: id, name: name)
+        }
+    }
+    func offered(when state: KeyboardSetup) -> Bool {
+        state.enabled && (state == .active ? id != KeyboardSetup.identifier : id == KeyboardSetup.identifier)
+    }
+    func select() -> Bool {
+        // Recheck the list in case this source was removed while the menu was open.
+        guard let source = Self.sources().first(where: {
+            Self.string($0, kTISPropertyInputSourceID) == id
+        }) else { return false }
+        return TISSelectInputSource(source) == noErr
+    }
+}
+
+struct KeyboardStatus: View {
+    @ObservedObject var m: LabModel
+    @State private var failure: String?
+
+    var body: some View {
+        Menu {
+            ForEach(m.keyboardChoices.filter { $0.offered(when: m.keyboard) }) { choice in
+                Button("Switch to " + (m.keyboard == .active ? choice.name : "Zerkalo")) {
+                    if !choice.select() { failure = "Choose a keyboard from the input menu in the menu bar." }
+                    m.updateSource()
+                }
+            }
+            Divider()
+            Button("Keyboard Settings…") {
+                if !KeyboardSetup.openSettings() { failure = "Open System Settings and select Keyboard." }
+            }
+            Button("Keyboard Setup…", action: m.openSetup)
+        } label: {
+            HStack(spacing: 7) {
+                Circle().fill(m.keyboard == .active ? mint : muted).frame(width: 6, height: 6)
+                Text(m.keyboard.label)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+            }.frame(height: 30).contentShape(Rectangle())
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .accessibilityLabel(m.keyboard.label + ", switch keyboard")
+        .help("Switch keyboards or open Keyboard Settings").settingsTarget("keyboard-status")
+        .alert("Keyboard unavailable", isPresented: Binding(
+            get: { failure != nil }, set: { if !$0 { failure = nil } }
+        )) { Button("OK") { failure = nil } } message: { Text(failure ?? "") }
     }
 }
 
@@ -131,9 +203,7 @@ struct SetupView: View {
                     }.buttonStyle(Action(primary: true))
                 } else if m.keyboard == .available {
                     Button("Open Keyboard Settings") {
-                        if !NSWorkspace.shared.open(
-                            URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension")!)
-                        {
+                        if !KeyboardSetup.openSettings() {
                             note = "Open System Settings from the Apple menu, then select Keyboard."
                         }
                     }.buttonStyle(Action(primary: true))

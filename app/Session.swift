@@ -49,6 +49,7 @@ final class LabModel: ObservableObject {
     }
     private let testing: Bool
     @Published var keyboard = KeyboardSetup.missing
+    @Published var keyboardChoices = [KeyboardChoice]()
     @Published var showingSetup = false
     @Published var welcome: WelcomeLesson?
     @Published var settings = Settings() {
@@ -334,6 +335,8 @@ final class LabModel: ObservableObject {
     func updateSource() {
         guard !testing else { return }
         let state = KeyboardSetup.read()
+        let choices = state.enabled ? KeyboardChoice.enabled() : []
+        if choices != keyboardChoices { keyboardChoices = choices }
         if keyboard != state { keyboard = state }
     }
     func openSetup() {
