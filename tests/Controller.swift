@@ -25,12 +25,12 @@ func exerciseController() {
     @discardableResult
     func send(
         _ chars: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = [],
-        _ kind: NSEvent.EventType = .keyDown
+        _ kind: NSEvent.EventType = .keyDown, repeating: Bool = false
     ) -> Bool {
         let event = NSEvent.keyEvent(
             with: kind, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
             windowNumber: 0, context: nil, characters: chars, charactersIgnoringModifiers: chars,
-            isARepeat: false, keyCode: code)!
+            isARepeat: repeating, keyCode: code)!
         return controller.handle(event, client: view)
     }
     func type(_ s: String) {
@@ -160,6 +160,27 @@ func exerciseController() {
     send("", 51)
     check(controller.state.recovery == nil, "discard stale recovery on backspace")
     clear()
+    type("lomonp")
+    check(send("", 51), "remove wrong final key")
+    type("i")
+    check(controller.bar.visible && controller.state.recovery == "someone", "recovery after retyping")
+    type(" ")
+    check(view.string == "lomoni ", "recovery still leaves Space alone")
+    clear()
+    type("p")
+    check(send("", 51) && !controller.state.editingInitial, "fully erased draft resets edit state")
+    type("piuji")
+    check(controller.state.inlineEnding == "ct", "fresh completion after erasing a false start")
+    clear()
+    var repaired = Composer(raw: "piujiyl", oneHand: true, readings: ["perfect", "perfect", "perfect"])
+    repaired.back()
+    repaired.restoreChoices()
+    check(
+        repaired.shown == "perfec" && repaired.final == "perfec" && repaired.originalKeys == "piujiy",
+        "a repair keeps the visible stem and the actual keys for Escape")
+    check(
+        repaired.readings.contains("perfect") && !repaired.readings.contains("piuji,"),
+        "choices extend the visible stem without suggesting reconstructed keys")
     var gap = Composer(oneHand: true)
     gap.settings.panels = .manual
     gap.append("lomoni")
@@ -507,6 +528,20 @@ func exerciseController() {
     check(view.string == "typing ", "only one space after click")
     check(send("", 51) && view.string == "typing" && view.hasMarkedText(), "reopen clicked correction")
     clear()
+    type("ypinh")
+    send("", 125, .option)
+    bar.buttons[1].performClick(nil)
+    check(send("", 51) && view.string == "typin" && view.hasMarkedText(), "edit click before Space")
+    type("h ")
+    check(view.string == "typing ", "finish a clicked word after retyping")
+    clear()
+    type("ypinh")
+    send("", 125, .option)
+    bar.buttons[1].performClick(nil)
+    view.string = "hosted"
+    view.setSelectedRange(NSRange(location: 6, length: 0))
+    check(!send("", 51) && view.string == "hosted", "leave replaced click to host")
+    clear()
     type("hil")
     for _ in 1...4 { send("", 125, .option) }
     check(bar.buttons.first?.tag == 4, "next page")
@@ -570,6 +605,9 @@ func exerciseController() {
     check(view.string == "different modes ", "Space keeps the visible suffix")
     editLastLetter()
     check(bar.buttons.map { $0.title } == ["modes", "model"], "the panel labels the two complete words")
+    check(send("", 51) && view.string == "different mode", "erase only the host suffix")
+    type("l")
+    check(bar.buttons.map { $0.title } == ["modes", "model"], "repeat host suffix edit")
     send("", 125, .option)
     type(" ")
     check(view.string == "different model ", "select physical letter instead")
@@ -610,6 +648,9 @@ func exerciseController() {
         check(send("", 51), "edit before Space")
         type(String(keys.suffix(1)))
         check(view.string == "model", "quick retry does not guess which ending was intended")
+        check(
+            bar.visible && bar.buttons.prefix(2).map { $0.title } == ["model", "modes"],
+            "quick retry refreshes both endings synchronously")
         type(" ")
         check(view.string == "model ", "previous word remains selectable")
     }
@@ -660,15 +701,27 @@ func exerciseController() {
     }
     type(" ")
     check(view.string == "perfect " && !bar.inline.visible, "accept completion")
-    check(send("", 51) && view.string == "perfect", "reopen completion")
-    check(send("", 51) && view.string == "perfec" && !bar.visible, "immediate delete")
-    check(send("", 51) && view.string == "perfe" && !bar.visible, "immediate delete again")
+    check(send("", 51) && view.string == "perfect" && bar.visible, "reopen completion with choices")
+    check(send("", 51) && view.string == "perfec" && bar.visible, "immediate delete")
+    check(send("", 51) && view.string == "perfe" && bar.visible, "immediate delete again")
     RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.17))
     check(
         view.string == "perfe" && bar.visible && controller.state.final == "perfe",
         "show options without restoring suffix")
     type(" ")
     check(view.string == "perfe ", "confirm a deliberate shortening")
+    clear()
+    type("piuji,y")
+    send("", 51)
+    check(send("", 51, repeating: true) && view.string == "perfe", "repeat removes one letter")
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.10))
+    check(
+        bar.visible && bar.buttons.first?.title == "perfe" && bar.buttons.contains { $0.title == "perfect" },
+        "refresh choices at end of repeat")
+    send("", 51, repeating: true)
+    type("i,y")
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.15))
+    check(view.string == "perfect" && bar.buttons.first?.title == "perfect", "no delayed overwrite after retry")
     clear()
     type("piuji")
     send("", 54, .command, .flagsChanged); send("", 54, [], .flagsChanged)
@@ -784,6 +837,21 @@ func exerciseController() {
     type(" ")
     check(bar.visible && view.string == "world ", "deliberately cycle the last word")
     print("Punctuation, corrections, mirrored letters and quiet commits passed")
+    clear()
+    type(",;n you yp")
+    send("", 51)
+    type(";")
+    check(
+        controller.forecast.context == "can you "
+            && controller.state.suggestions?.words.contains("take") == true,
+        "same-word retry retains matching continuations")
+    let retryDefault = controller.state.final
+    controller.state.consider(["take"], late: true)
+    check(controller.state.final == retryDefault, "late forecast keeps edited Space choice")
+    send("", 51); send("", 51); send("", 51)
+    check(
+        view.string == "can you" && controller.forecast.heads.isEmpty,
+        "crossing a word clears its continuations")
     clear()
     type(",;n you")
     tapThumb()

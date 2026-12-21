@@ -35,7 +35,7 @@ extension InputSession {
             if self.state.raw.isEmpty {
                 self.showNext(client)
                 if self.reviewing { self.renderReview(client, immediate: true) }
-            } else if self.state.choice == nil && self.state.editBase == nil {
+            } else if self.state.choice == nil && !self.state.editingInitial {
                 self.state.consider(self.forecast.heads, late: true)
                 self.showChoices(client, immediate: false)
             }

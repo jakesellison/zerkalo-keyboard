@@ -77,7 +77,8 @@ struct InteriorGaps {
 
     func candidate(_ c: Composer, policy: Policy) -> String? {
         guard c.settings.typingHand == hand, !c.normal, !c.literal, !c.hasTerminator,
-            c.editBase == nil, c.choice == nil, c.shiftedKeys.isEmpty,
+            !c.editingInitial || c.physicalKeys(c.shown.filter { $0 != "'" && $0 != "’" }) == c.raw,
+            c.choice == nil, c.shiftedKeys.isEmpty,
             c.raw.last?.isLetter == true, !protected.contains(c.raw), c.readings.count < 6,
             c.readings.count >= 3,
             let matches = index[c.raw]

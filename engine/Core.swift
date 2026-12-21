@@ -279,15 +279,14 @@ struct Composer {
             if !readings.dropFirst(2).contains(raw) { readings.append(raw) }
         }
         includeOriginal()
-        offerRecovery()
+        if !editingInitial { offerRecovery() }
     }
 
     // Only decorate the completed ranking. Leave the preview, Space choice
-    // and all existing first-page options intact. An empty editBase means
-    // a fully erased false start is eligible again, even if editingInitial is set.
+    // and all existing first-page options intact, including after a retry.
     private mutating func offerRecovery() {
         guard settings.correction == .balanced || settings.correction == .bold,
-            !normal, !literal, !hasTerminator, editBase == nil, choice == nil,
+            !normal, !literal, !hasTerminator, choice == nil,
             shiftedKeys.isEmpty, (4...14).contains(raw.count), (3...5).contains(readings.count),
             let result = engine.decoder?.invokeMethod("dictionaryRecovery", withArguments: [raw, final]),
             result.isString, let word = result.toString(),
@@ -379,7 +378,10 @@ struct Composer {
             return
         }
         editBase = shorter.isEmpty ? nil : shorter
-        editingInitial = true
+        editingInitial = !shorter.isEmpty
+        nearbyWord = nil
+        revealed = false
+        contextual = false
         choice = nil
         readings = shorter.isEmpty ? [] : [shorter, shorter, shorter]
         deferredChoices = raw.count >= 2
@@ -387,8 +389,19 @@ struct Composer {
     mutating func restoreChoices() {
         guard deferredChoices else { return }
         let kept = shown
+        // The visible stem can differ from the keys after a typo repair.
+        // Decode what the next key will extend, but preserve Escape and Space.
+        let physical = raw
+        if !normal && !literal { raw = editKeys(kept) }
         reevaluate()
-        readings = [kept, kept, kept] + readings.dropFirst(2).filter { $0 != kept }
+        let lookup = raw
+        raw = physical
+        // Never offer reconstructed lookup keys as something the user typed.
+        var seen = Set([kept])
+        let options = readings.dropFirst(2).map { $0 == lookup ? physical : $0 }
+        readings = [kept, kept, kept] + options.filter { seen.insert(formatted($0)).inserted }
+        includeOriginal()
+        if lookup == physical { offerRecovery() }
     }
     private static let mirrorKeys = Dictionary(uniqueKeysWithValues: zip("qwertasdfgzxcvb", "poiuy;lkjh/.,mn"))
     private static let leftMirror = Dictionary(uniqueKeysWithValues: mirrorKeys.map { ($1, $0) })
@@ -585,7 +598,7 @@ extension Composer {
     // Permit an exact dictionary word to take priority over a predicted
     // extension. A late answer never changes the selected word.
     mutating func consider(_ candidates: [String], late: Bool = false) {
-        guard oneHand, !normal, !raw.isEmpty, choice == nil, editBase == nil, !revealed, !hasTerminator,
+        guard oneHand, !normal, !raw.isEmpty, choice == nil, !editingInitial, !revealed, !hasTerminator,
             !choosingCapital, !spellingLetters, endingStem == nil,
             !raw.dropFirst().contains(where: { $0.isUppercase }), readings.count >= 3
         else { return }
@@ -602,7 +615,7 @@ extension Composer {
         var selected = final, shownWord = shown
         let exact = matches.first { $0.count == raw.count && existing.contains($0) }
         let personal = engine.decoder?.invokeMethod("saved", withArguments: [raw])?.isString == true
-        if !late && !personal && raw.count >= 2 {
+        if !late && editBase == nil && !personal && raw.count >= 2 {
             if let exact, final != raw {
                 let phrase = engine.decoder?.invokeMethod("phraseChoice", withArguments: [prefix, existing])?
                     .toString()

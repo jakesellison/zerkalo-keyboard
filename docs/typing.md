@@ -44,6 +44,8 @@ Tap modifiers on the side you selected. The app receiving text must forward modi
 | Accept the gray next word | Command when a next word appears |
 | Reopen the previous word | Delete its trailing space |
 
+Backspace removes one visible character at a time. If you shorten **perfect** to **perfe**, Space keeps **perfe**. Choose **perfect** in the refreshed suggestions to restore it. When you hold Backspace, the suggestions return after you stop.
+
 Two words can differ by just the last letter and still share every key. Try `mokil` with your right hand or `vwdes` with your left. In Adaptive, choose **model** or **modes** by clicking the word or tapping Command on your typing side. Space accepts the highlighted choice. If only the last letter is underlined after Backspace, the keyboard changes just that letter. Editors that don't supply the beginning of the word can show the two letters instead.
 
 If you see a suggestion with a gray ending, Space accepts the entire word. For example, `piuji` can show “perfe” with a gray “ct”. In editors that do not report the cursor position reliably, the suggestion panel shows the choice instead.

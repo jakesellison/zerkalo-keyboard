@@ -11,7 +11,9 @@ struct RecentWord {
     var text: String { input.final + " " }
     var range: NSRange { NSRange(location: start, length: text.utf16.count) }
 
-    func matches(_ client: IMKTextInput) -> Bool {
+    func matches(_ client: IMKTextInput, includingSpace: Bool = true) -> Bool {
+        let text = includingSpace ? self.text : input.final
+        let range = NSRange(location: start, length: text.utf16.count)
         let caret = client.selectedRange()
         guard caret.length == 0, caret.location == NSMaxRange(range) else { return false }
         let marked = client.markedRange()
@@ -87,8 +89,8 @@ extension InputSession {
         }
     }
 
-    func reopen(_ client: IMKTextInput) -> Bool {
-        guard let last = recent.last, last.matches(client) else {
+    func reopen(_ client: IMKTextInput, clickedWord: Bool = false, repeating: Bool = false) -> Bool {
+        guard let last = recent.last, last.matches(client, includingSpace: !clickedWord) else {
             recent.removeAll()
             return false
         }
@@ -97,7 +99,13 @@ extension InputSession {
         state.choice = state.choice ?? 2
         state.editBase = state.final
         state.editingInitial = true
-        display(client, replacing: last.range, deleting: true)
+        var range = last.range
+        if clickedWord {
+            // A click committed just the word, so delete its last letter.
+            range.length -= 1
+            state.back()
+        }
+        display(client, replacing: range, repeatingDelete: repeating)
         return true
     }
 

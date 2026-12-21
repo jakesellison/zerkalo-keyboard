@@ -111,7 +111,9 @@ func runChecks(_ app: AppDelegate) {
     check(m.composer.final == "Z", "Free typing keeps Z after spaces")
     m.settings.smartCaps = nil
     m.reset(); m.lesson(""); m.start()
-    keys("lomoni")
+    keys("lomonp")
+    m.press("⌫")
+    keys("i")
     check(Passage(m).choices?.words == ["lomoni", "someone", "somone"], "Free typing offers recovery")
     keys(" ")
     check(m.currentText == "lomoni", "Free typing keeps Space unchanged")

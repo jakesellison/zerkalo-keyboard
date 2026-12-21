@@ -164,13 +164,14 @@ final class InputSession {
         deleteTask?.cancel()
         deleteTask = nil
     }
-    func display(_ c: IMKTextInput, replacing range: NSRange? = nil, deleting: Bool = false) {
+    func display(_ c: IMKTextInput, replacing range: NSRange? = nil, repeatingDelete: Bool = false) {
         let s = state.shown
         c.setMarkedText(
             s, selectionRange: NSRange(location: s.utf16.count, length: 0), replacementRange: range ?? noRange)
-        if deleting {
+        // Only coalesce hardware repeats. A tap should update the open
+        // panel in place, even when the user types again immediately.
+        if repeatingDelete {
             bar.hide()
-            guard state.raw.count >= 2 else { return }
             let task = DispatchWorkItem { [weak self] in
                 guard let self, !IsSecureEventInputEnabled() else { return }
                 self.deleteTask = nil
@@ -178,9 +179,13 @@ final class InputSession {
                 self.showChoices(c, immediate: true)
             }
             deleteTask = task
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: task)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.06, execute: task)
         } else {
-            showChoices(c, immediate: state.choice != nil || state.choosingCapital || state.endingStem != nil)
+            state.restoreChoices()
+            showChoices(
+                c,
+                immediate: state.editBase != nil || state.choice != nil || state.choosingCapital
+                    || state.endingStem != nil)
         }
     }
     func showChoices(_ c: IMKTextInput, immediate: Bool) {
@@ -330,6 +335,11 @@ final class InputSession {
         let flags = e.modifierFlags
         if clicked {
             clicked = false
+            if e.keyCode == 51 && flags.intersection([.shift, .control, .option, .command]).isEmpty {
+                state.literal = false
+                forecast.clear()
+                if reopen(c, clickedWord: true, repeating: e.isARepeat) { return true }
+            }
             if e.keyCode == 49 && flags.intersection([.shift, .control, .option, .command]).isEmpty {
                 state.literal = false
                 // The host inserts this space. Check it before offering a continuation.
@@ -389,21 +399,24 @@ final class InputSession {
             state.literal = false
             return active
         case 51:
-            forecast.clear()
             if state.raw.isEmpty {
-                if !state.literal && !flags.contains(.shift) && reopen(c) { return true }
+                forecast.clear()
+                if !state.literal && !flags.contains(.shift) && reopen(c, repeating: e.isARepeat) {
+                    return true
+                }
                 afterDeletion = !state.literal && !state.normal && !flags.contains(.shift)
                 recent.removeAll();
                 state = Composer(settings: state.settings, literal: state.literal, normal: state.normal);
                 return false
             }
+            let editingSuffix = state.endingStem != nil
             state.back()
             if state.raw.isEmpty {
-                afterDeletion = !state.literal && !state.normal && !flags.contains(.shift)
+                afterDeletion = editingSuffix && !flags.contains(.shift)
                 bar.hide()
                 c.setMarkedText("", selectionRange: NSRange(location: 0, length: 0), replacementRange: noRange)
             } else {
-                display(c, deleting: true)
+                display(c, repeatingDelete: e.isARepeat)
             }
             return true
         case 53:
