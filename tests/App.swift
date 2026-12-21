@@ -50,6 +50,70 @@ func runChecks(_ app: AppDelegate) {
     precondition(
         practiceFrames["switch-Learn from Practice"] != nil
             && practiceFrames["switch-Learned assistance"] != nil)
+    var demo = Settings()
+    var patterns = PracticeProfile()
+    patterns.substitutions = ["x,": 0.45, "v,": 0.16]
+    patterns.omissions = ["houlk": "should"]
+    patterns.missedRepeats = true
+    demo.practiceProfiles = ["Right": patterns]
+    demo.useLearnedCorrections = false
+    let samples = ProfileExample.examples(settings: demo, hand: .right)
+    print("Example types", samples.map { $0.word })
+    precondition(samples.count == 4 && samples.filter(\.changesSpace).count == 2)
+    precondition(ProfileExample.examples(settings: demo, hand: .left).isEmpty)
+    precondition(samples.contains { $0.word == "should" && !$0.changesSpace && $0.missing == "l" })
+    precondition(demo.activeProfile == nil)
+    let id = Engine.shared.decoder!.invokeMethod("voteID", withArguments: ["", "mokil", "modes"])!.toString()!
+    var choices = PracticeCounts()
+    choices.readingVotes = [id: 3]
+    var personal = Settings()
+    personal.practiceCounts = ["Right": choices, "Left": choices]
+    for hand in TypingHand.allCases {
+        let votes = ProfileExample.examples(settings: personal, hand: hand)
+        precondition(votes.first?.after.first == "modes" && votes.first?.before.first == "model")
+    }
+    model.settings = demo
+    model.previewProfile()
+    for _ in 0..<100 where practiceFrames["profile-effect-0"] == nil {
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+    }
+    precondition(practiceFrames["profile-effect-0"] != nil, "Preview did not finish loading")
+    let sheetView = app.window.attachedSheet!.contentView!
+    sheetView.layoutSubtreeIfNeeded()
+    let snapshot = sheetView.bitmapImageRepForCachingDisplay(in: sheetView.bounds)!
+    sheetView.cacheDisplay(in: sheetView.bounds, to: snapshot)
+    try! snapshot.representation(using: .png, properties: [:])!.write(
+        to: URL(fileURLWithPath: "build/profile-preview.png"))
+    let previewWindow = app.window.attachedSheet!
+    // Different examples can have identical geometry. Verify the rendered
+    // key and word area changes, excluding the tab bar and pointer hover.
+    let region = sheetView.bounds.insetBy(dx: 20, dy: 110)
+    func comparisonPixels() -> Data {
+        let bitmap = sheetView.bitmapImageRepForCachingDisplay(in: region)!
+        sheetView.cacheDisplay(in: region, to: bitmap)
+        return bitmap.representation(using: .png, properties: [:])!
+    }
+    var rendered = Set([comparisonPixels()])
+    for i in samples.indices.dropFirst() {
+        let frame = practiceFrames["profile-tab-\(i)"]!
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let click = NSEvent.mouseEvent(
+                with: type, location: NSPoint(x: frame.midX, y: sheetView.bounds.height - frame.midY),
+                modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: previewWindow.windowNumber, context: nil, eventNumber: 1, clickCount: 1,
+                pressure: 1)!
+            previewWindow.sendEvent(click)
+        }
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.16))
+        sheetView.cacheDisplay(in: sheetView.bounds, to: snapshot)
+        try! snapshot.representation(using: .png, properties: [:])!.write(
+            to: URL(fileURLWithPath: "build/profile-example-\(i).png"))
+        precondition(rendered.insert(comparisonPixels()).inserted, "Example \(i) did not change the comparison")
+    }
+    precondition(model.settings == demo)
+    model.previewingProfile = false
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.45))
+    model.settings = original
     let preview = NSHostingView(
         rootView: SettingChoices(selection: Binding.constant(Panels.adaptive)) {}.background(canvas))
     preview.appearance = NSAppearance(named: .darkAqua)

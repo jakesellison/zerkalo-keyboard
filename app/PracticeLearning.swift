@@ -3,7 +3,7 @@ import Foundation
 // Rebuild from a bounded History window so improved technique eventually
 // retires a rule. Only verified guided tests enter this window.
 enum PracticeLearning {
-    private struct Evidence {
+    struct Evidence {
         var counts = [String: Int]()
         var runs = [String: Int]()
         var totals = [String: Int]()
@@ -12,7 +12,7 @@ enum PracticeLearning {
         var attempts = [String: Int]()
         var candidates = [String: String]()
         var ambiguous = Set<String>()
-        var repeatRuns = 0
+        var repeatRuns = 0, repeatCount = 0
         mutating func add(_ session: Report, hand: TypingHand) {
             var seen = Set<String>(), seenSkips = Set<String>()
             var missedRepeat = false
@@ -27,6 +27,7 @@ enum PracticeLearning {
                 if PracticeSlip.missingRepeat(
                     typed: Array(raw), expected: Array(goal), accepted: trial.finalHit == true)
                 {
+                    repeatCount += 1
                     missedRepeat = true
                 }
                 if raw.count >= 4, goal.dropFirst() == raw[...] {
@@ -91,12 +92,15 @@ enum PracticeLearning {
         return selected.sorted { $0.test!.completedAt < $1.test!.completedAt }
     }
     static func profiles(from sessions: [Report]) -> [String: PracticeProfile] {
+        evidence(from: sessions).mapValues(\.profile).filter { $0.value.count > 0 }
+    }
+    static func evidence(from sessions: [Report]) -> [String: Evidence] {
         var evidence = [String: Evidence]()
         for session in sessions {
             let hand = session.trials.first?.hand ?? .right
             evidence[hand.rawValue, default: Evidence()].add(session, hand: hand)
         }
-        return evidence.mapValues(\.profile).filter { $0.value.count > 0 }
+        return evidence
     }
 }
 

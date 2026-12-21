@@ -374,6 +374,17 @@ final class LabModel: ObservableObject {
         settings.practiceCounts = counts.isEmpty ? nil : counts
         composer.settings.practiceCounts = settings.practiceCounts
     }
+    @Published var previewingProfile = false
+    private var resumeAfterPreview = false
+    func previewProfile() {
+        resumeAfterPreview = running
+        pause()
+        previewingProfile = true
+    }
+    func closePreview() {
+        if resumeAfterPreview && page == .practice && !done { focusPractice() }
+        resumeAfterPreview = false
+    }
     private var learningGeneration = 0
     func refreshPractice() {
         learningGeneration += 1

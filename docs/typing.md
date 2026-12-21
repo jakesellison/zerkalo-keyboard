@@ -62,7 +62,7 @@ At the beginning of a word or while spelling capitals, Shift with `;`, `,`, `.` 
 
 **Typing → Suggestion panel** changes how often you see alternatives. Adaptive shows close calls such as “would” and “world”. Always shows the list whenever possible. On demand waits for a tap of Command on your typing side. Editing can still show choices. The setting leaves the Space default unchanged.
 
-In **Typing**, turn **Learn from Practice** on to build a profile from Practice. Turn **Learned assistance** off to keep practicing without applying that profile. Standard corrections and personal dictionary entries still work. Expand **Learned patterns** to review each hand or reset both.
+In **Typing**, turn **Learn from Practice** on to build a profile from Practice. Turn **Learned assistance** off to keep practicing without applying that profile. Standard corrections and personal dictionary entries still work. Choose **Personalization → Preview** to compare the same keys with and without your profile. Switch hands in the preview without changing how you type. You can also open this comparison from the learning counter in Free typing. **Reset learning** clears both hands.
 
 ## Numbers and punctuation
 

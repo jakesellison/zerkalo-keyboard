@@ -259,6 +259,9 @@ struct RootView: View {
                     SetupView(m: m)
                 }
             }
+            .sheet(isPresented: $m.previewingProfile, onDismiss: m.closePreview) {
+                PersonalizationView(m: m)
+            }
             .sheet(isPresented: $m.searching) { Search(m: m) }
             .onChange(of: m.settings) { _, _ in m.saveSettings() }
             .onChange(of: m.settings.learn) { _, _ in m.refreshPractice() }
@@ -414,7 +417,7 @@ struct LabView: View {
                                 .foregroundStyle(muted)
                             let n = m.freeCorrections
                             Button {
-                                m.page = .typing
+                                m.previewProfile()
                             } label: {
                                 HStack(spacing: 6) {
                                     Image(
@@ -432,7 +435,7 @@ struct LabView: View {
                                 }.font(.system(size: 12)).padding(.horizontal, 6)
                             }.buttonStyle(QuietButton())
                                 .help(
-                                    "Choose a suggestion or set a target under Review word. Review learned patterns in Typing."
+                                    "Preview what your practice changes. Manage learning in Typing."
                                 )
                         }
                         Spacer(minLength: 0)

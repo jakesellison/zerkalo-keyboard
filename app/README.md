@@ -54,7 +54,7 @@ The keyboard guide uses a US MacBook layout. The shaded keys belong to your typi
 
 **Typing → Learned assistance** applies patterns from your practice history. Leave it off with **Learn from Practice** on to measure your typing without personalized corrections. This also applies to the system keyboard when you focus an editor.
 
-With **Typing → Learn from Practice** on, the counter next to the word count tracks corrections from this run. Pick a suggestion and press Space, fix a single mistyped letter with Backspace, or label an attempt in **Review word**. An exact word, a guess accepted without a correction, an ambiguous edit or a word containing an opposite-hand letter cannot teach a new slip. You can reopen a word with Backspace to withdraw its contribution. Selecting the counter opens Typing. Picking between common exact readings three times in the same context can teach a word preference.
+With **Typing → Learn from Practice** on, the counter next to the word count tracks corrections from this run. Pick a suggestion and press Space, fix a single mistyped letter with Backspace, or label an attempt in **Review word**. An exact word, a guess accepted without a correction, an ambiguous edit or a word containing an opposite-hand letter cannot teach a new slip. You can reopen a word with Backspace to withdraw its contribution. Select the counter to preview personalization without leaving your draft. Picking between common exact readings three times in the same context can teach a word preference.
 
 A recurring substitution or missed repeat takes three examples to activate in this mode. The counts stay in keyboard settings on this Mac. You do not have to save or export anything. See [How Zerkalo learns](../MODEL.md).
 

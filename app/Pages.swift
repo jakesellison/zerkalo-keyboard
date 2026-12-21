@@ -302,7 +302,6 @@ struct DictionaryView: View {
 private struct LearningSettings: View {
     @ObservedObject var m: LabModel
     @State private var confirm = false
-    @State private var expanded = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -324,39 +323,21 @@ private struct LearningSettings: View {
                     : "Your patterns stay saved. Typing uses the base model.",
                 $m.settings.useLearnedCorrections)
             Divider()
-            DisclosureGroup(isExpanded: $expanded) {
-                VStack(alignment: .leading, spacing: 12) {
-                    ForEach([m.settings.typingHand, m.settings.typingHand.other], id: \.self) { hand in
-                        let stats = m.settings.practiceCounts?[hand.rawValue] ?? PracticeCounts()
-                        let profile = stats.applying(to: m.settings.practiceProfiles?[hand.rawValue])
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(hand.rawValue + " hand").font(.system(size: 13, weight: .medium))
-                            ForEach(profile.details, id: \.self) { detail in
-                                Text(detail).caption().fixedSize(horizontal: false, vertical: true)
-                            }
-                            if profile.count == 0 {
-                                Text(
-                                    stats.count == 0
-                                        ? "No patterns yet."
-                                        : "Waiting for the same correction or choice to repeat."
-                                ).caption()
-                            }
-                        }
-                    }
-                    Divider()
-                    row("Reset learning", "Clears both hands. Keeps your dictionary and History.") {
-                        Button("Reset…") { confirm = true }.buttonStyle(Action())
-                    }
-                }.padding(.top, 12)
-            } label: {
-                Text("Learned patterns").font(.system(size: 14, weight: .medium))
+            row("Personalization", "Compare suggestions with and without your learned patterns.") {
+                Button("Preview…") { m.previewProfile() }.buttonStyle(Action()).settingsTarget(
+                    "profile-preview")
+            }
+            if m.settings.practiceCounts?.isEmpty == false || m.settings.practiceProfiles?.isEmpty == false {
+                Divider()
+                row("Reset learning", "Clears both hands. Keeps your dictionary and History.") {
+                    Button("Reset…") { confirm = true }.buttonStyle(Action())
+                }
             }
         }.padding(.vertical, 8)
             .alert("Reset learning for both hands?", isPresented: $confirm) {
                 Button("Cancel", role: .cancel) {}
                 Button("Reset learning", role: .destructive) {
                     m.forgetCorrections()
-                    expanded = false
                 }
             } message: {
                 Text(
@@ -418,24 +399,5 @@ struct Rules: View {
                 column(m.settings.correction == .disabled ? "Off" : m.settings.prediction.rawValue)
             }.foregroundStyle(muted)
         }.padding(.vertical, 8)
-    }
-}
-
-private extension PracticeProfile {
-    var details: [String] {
-        var labels = substitutions.keys.sorted().map { token in
-            "You sometimes press “" + String(token.suffix(1)).uppercased() + "” when you mean “"
-                + String(token.prefix(1)).uppercased() + "”."
-        }
-        labels += omissions.values.sorted().map { "Suggest “" + $0 + "” if you skip its first key." }
-        if missedRepeats { labels.append("Suggest words when you miss a repeated key.") }
-        let choices = readingVotes?.count ?? 0
-        if choices > 0 {
-            labels.append(
-                choices == 1
-                    ? "One repeated word choice in Free typing."
-                    : "\(choices) repeated word choices in Free typing.")
-        }
-        return labels
     }
 }

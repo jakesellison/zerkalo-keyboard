@@ -146,7 +146,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         show()
         _ = Engine.shared
-        #if LAB_TEST
+        #if SETTINGS_TEST
+            // A nested run loop inside a main queue block cannot service SwiftUI .task updates.
+            Timer.scheduledTimer(withTimeInterval: 0.3, repeats: false) { _ in runChecks(self) }
+        #elseif LAB_TEST
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { runChecks(self) }
         #endif
     }

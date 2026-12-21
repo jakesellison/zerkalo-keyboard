@@ -29,7 +29,13 @@ Free typing can build a personal preference above that table. For example, choos
 
 The app keeps the most recent 40 eligible saved tests for training. It checks trial identifiers, hand, word count and target alignment. Copies of a test cannot amplify its evidence. Trials containing opposite-hand letters are excluded. The two hands have separate rules. The adaptive exercise picker uses a shorter history for selecting passages and drills.
 
-In Free typing, a selected dictionary correction, a single deleted and replaced letter in a correctly typed dictionary word, or a target you enter can supply evidence. Cycling through choices replaces the contribution for that word. Reopening it withdraws the contribution. Automatic guesses and whole-word predictions never train this path. The settings contain counts by hand, letter and physical key, plus a count of missed repeats. Word choices also store counts by versioned dictionary IDs for the previous and selected word. These IDs can be mapped back to words. Clear the counts in **Typing → Learned patterns → Reset**. The app does not automatically archive Free typing text.
+In Free typing, a selected dictionary correction, a single deleted and replaced letter in a correctly typed dictionary word, or a target you enter can supply evidence. Cycling through choices replaces the contribution for that word. Reopening it withdraws the contribution. Automatic guesses and whole-word predictions never train this path. The settings contain counts by hand, letter and physical key, plus a count of missed repeats. Word choices also store counts by versioned dictionary IDs for the previous and selected word. These IDs can be mapped back to words. Clear the counts in **Typing → Reset learning → Reset**. The app does not automatically archive Free typing text.
+
+## Previewing changes
+
+Open **Typing → Personalization → Preview**. The comparison runs a separate copy of the local decoder with Balanced corrections. It uses example words from the dictionary and the selected hand’s saved preferences. Each pair shows the Space choice and up to one alternative. Dashed keys mark omissions. A highlighted key marks a substitution. Personalization can add a choice even when the default is unchanged.
+
+Counts describe the underlying pattern across eligible tests or corrections, which may involve many different words. The preview shows examples that change the results of the decoder. It excludes next-word forecasts and never trains on the example itself.
 
 ## Checking the model
 

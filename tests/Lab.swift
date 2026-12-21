@@ -288,13 +288,22 @@ func runChecks(_ app: AppDelegate) {
         m.freeCorrections == 3 && m.settings.activeProfile?.substitutions["x,"] != nil,
         "practice teaches repeated slips")
     render("free-learning")
+    keys("ni")
+    let prePreview = (m.past, m.composer.raw, m.trials.count, m.settings)
+    m.previewProfile()
+    check(m.previewingProfile && !m.running && m.page == .practice, "preview pauses in place")
+    m.previewingProfile = false; m.closePreview()
+    check(
+        m.running && prePreview == (m.past, m.composer.raw, m.trials.count, m.settings),
+        "preview keeps draft, settings, attempts and navigation")
+
     let snapshot = try! JSONEncoder().encode(m.settings)
     let restored = try! JSONDecoder().decode(Settings.self, from: snapshot)
     check(
         restored.activeProfile?.substitutions["x,"] != nil
             && !String(decoding: snapshot, as: UTF8.self).contains("taxi"),
         "profile survives relaunch without words")
-    keys("ni,y ")
+    keys(",y ")
     check(m.trials.last?.chosen == "next", "correction transfers to a different word immediately")
     m.forgetCorrections()
     check(m.freeCorrections == 0 && m.settings.activeProfile == nil, "forget clears practice counts")

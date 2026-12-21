@@ -16,7 +16,7 @@ These paths are relative to `~/Library/Application Support/`. Historical folder 
 | Location | Contents | Controls |
 | --- | --- | --- |
 | `FoldPractice/writing.txt` | Personal words and sample phrases you supply | Edit or remove entries in Dictionary |
-| `Zerkalo Keyboard/settings.json` | Preferences, per-app rules, practice counts and correction patterns by hand | Typing → Learn from Practice controls training. Learned assistance controls use. Learned patterns → Reset clears both hands |
+| `Zerkalo Keyboard/settings.json` | Preferences, per-app rules, practice counts and correction patterns by hand | Typing → Learn from Practice controls training. Learned assistance controls use. Reset learning → Reset clears both hands |
 | `Zerkalo Lab/Tests/` | Optional guided reports with exercise text, individual keys, timings, suggestions, settings and outcomes | History → Open folder, then delete unwanted files in Finder |
 
 macOS preferences also hold interface choices such as the selected exercise collection and whether to save completed tests. Turning off saving leaves existing reports in place. Removing the app leaves these local files intact.
