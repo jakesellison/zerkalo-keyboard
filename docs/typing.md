@@ -60,7 +60,9 @@ At the beginning of a word or while spelling capitals, Shift with `;`, `,`, `.` 
 
 **Dictionary** accepts personal words and sample phrases. Names keep their capitalization. A single word on a line sets a default. For words that share keys, put example phrases on separate lines. For example, `lets go` favors “lets” at the start, `okay lets` favors it after “okay”, and `two sets` favors “sets” after “two”. Both readings stay available. Remove the examples to restore the usual ranking. The input menu’s **Edit Personal Words** command opens the same file. See [how learning works](../MODEL.md) and [how to clear saved data](../PRIVACY.md).
 
-In **Dictionary**, turn **Learn corrections** on to build a profile from Practice. Turn **Learned assistance** off to keep practicing without applying that profile. Standard corrections and personal dictionary entries still work.
+**Typing → Suggestion panel** changes how often you see alternatives. Adaptive shows close calls such as “would” and “world”. Always shows the list whenever possible. On demand waits for a tap of Command on your typing side. Editing can still show choices. The setting leaves the Space default unchanged.
+
+In **Typing**, turn **Learn from Practice** on to build a profile from Practice. Turn **Learned assistance** off to keep practicing without applying that profile. Standard corrections and personal dictionary entries still work. Expand **Learned patterns** to review each hand or reset both.
 
 ## Numbers and punctuation
 

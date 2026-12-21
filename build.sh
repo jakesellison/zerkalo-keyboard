@@ -4,7 +4,7 @@ cd "${0:a:h}"
 app="build/Zerkalo.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources" build/cache
 cp keyboard/Info.plist "$app"
-cp engine/{words.txt,engine.js,Credits.txt} "$app/Resources"
+cp engine/{words.txt,engine.js,Credits.txt,context.json} "$app/Resources"
 cp assets/Zerkalo.icns "$app/Resources"
 menu=assets/ZerkaloTemplate.imageset
 tiffutil -cathidpicheck "$menu/ZerkaloTemplate.png" "$menu/ZerkaloTemplate@2x.png" \

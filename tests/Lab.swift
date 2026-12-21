@@ -316,6 +316,25 @@ func runChecks(_ app: AppDelegate) {
     m.settings.useLearnedCorrections = true
     check(m.settings.activeProfile?.substitutions["x,"] != nil, "guided learning without History")
     m.forgetCorrections()
+    for n in 1...3 {
+        m.lesson(""); m.start(); keys("mokil")
+        check(m.composer.final == "model", "no preference before three explicit choices")
+        m.pick(m.composer.readings.dropFirst(2).firstIndex(of: "modes")!)
+        m.press("Space")
+        check(m.settings.practiceCounts?["Right"]?.count == n, "one vote per exact pick")
+    }
+    m.press("⌫")
+    check(m.settings.practiceCounts?["Right"]?.count == 2, "reopening retracts the vote")
+    m.lesson(""); m.start(); keys("mokil")
+    m.pick(m.composer.readings.dropFirst(2).firstIndex(of: "modes")!)
+    m.press("Space")
+    m.lesson(""); m.start(); keys("mokil")
+    check(m.composer.final == "modes", "personal reading after three picks")
+    m.settings.useLearnedCorrections = false
+    m.lesson(""); m.start(); keys("mokil")
+    check(m.composer.final == "model", "disable assistance without erasing votes")
+    m.settings.useLearnedCorrections = true
+    m.forgetCorrections(); m.reset()
     m.lesson("taxi"); m.start(); keys("y;"); m.pause(); m.settings.learn = false
     m.settings.learn = true; m.start(); keys(",i ")
     check(m.settings.practiceCounts == nil, "paused learning cannot train on a resumed test")
@@ -411,8 +430,10 @@ func runChecks(_ app: AppDelegate) {
     render("right-edited")
     keys("hy ")
     check(m.trials.last?.chosen == "right", "complete the word after an edit")
-    m.lesson("inside the cave")
+    m.lesson("inside the cave now")
     m.start(); keys(Composer.keys(for: "inside the cave"))
+    check(m.composer.engine.hasBaseModel && m.composer.final == "cave", "bundled phrase in Practice")
+    m.lesson("cave"); m.start(); keys(",;mi")
     waitForFinish(1.4)
     check(
         m.running && m.composer.final == "came" && m.alternativeTarget != nil,
@@ -527,6 +548,14 @@ func runChecks(_ app: AppDelegate) {
         retry.inputs?.filter { $0.key == "⌫" }.count == 5 && retry.inputs?.count == 22, "reopened keys retained"
     )
     m.reset()
+    m.lesson(""); m.start(); keys("mokil")
+    m.composer.settings.panels = .manual
+    check(Passage(m).choices == nil, "on demand hides choices")
+    m.press("⌘")
+    check(Passage(m).choices != nil && m.composer.final == "model", "reveal without cycling")
+    m.press("⌘")
+    check(m.composer.final == "modes", "second tap cycles")
+    m.reset()
     m.lesson("the light another word"); m.start()
     keys(Composer.keys(for: "the light "))
     keys("mo,"); m.press("⌫"); keys(",i")
@@ -535,8 +564,9 @@ func runChecks(_ app: AppDelegate) {
         "neighbor repair after deletion without target hint")
     check(m.composer.presentation == .full, "keep both readings visible")
     m.composer.settings.panels = .manual
+    check(Passage(m).choices != nil, "editing keeps choices visible even on demand")
     m.press("⌘")
-    check(m.composer.final == "voce", "one thumb tap cycles an already visible Lab row")
+    check(m.composer.final == "voce", "one thumb tap cycles an already visible edit")
     m.pick(2)
     keys(" ")
     check(m.trials.last?.steps.last?.forecastHeads != nil, "guided forecast recorded")

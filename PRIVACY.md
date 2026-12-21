@@ -16,12 +16,12 @@ These paths are relative to `~/Library/Application Support/`. Historical folder 
 | Location | Contents | Controls |
 | --- | --- | --- |
 | `FoldPractice/writing.txt` | Personal words and sample phrases you supply | Edit or remove entries in Dictionary |
-| `Zerkalo Keyboard/settings.json` | Preferences, per-app rules, practice counts and correction patterns by hand | Dictionary → Learn corrections controls training. Learned assistance controls use. Forget all removes learned patterns for both hands |
+| `Zerkalo Keyboard/settings.json` | Preferences, per-app rules, practice counts and correction patterns by hand | Typing → Learn from Practice controls training. Learned assistance controls use. Learned patterns → Reset clears both hands |
 | `Zerkalo Lab/Tests/` | Optional guided reports with exercise text, individual keys, timings, suggestions, settings and outcomes | History → Open folder, then delete unwanted files in Finder |
 
 macOS preferences also hold interface choices such as the selected exercise collection and whether to save completed tests. Turning off saving leaves existing reports in place. Removing the app leaves these local files intact.
 
-Free typing text remains in the current session until cleared or quit. If learning is enabled, confirmed corrections can contribute counts. Copying puts text on the system clipboard. Exporting from Results writes a file you choose and can include drafts and personal suggestions. Check reports before sharing. Your own backup and sync tools may keep copies.
+Free typing text remains in the current session until cleared or quit. If learning is enabled, confirmed corrections and explicit word choices can contribute counts. Preferences between common words store dictionary IDs for the chosen word and the preceding word or start marker. Anyone with the dictionary and settings can recover those word pairs. Copying puts text on the system clipboard. Exporting from Results writes a file you choose and can include drafts and personal suggestions. Check reports before sharing. Your own backup and sync tools may keep copies.
 
 ## Outside the app
 

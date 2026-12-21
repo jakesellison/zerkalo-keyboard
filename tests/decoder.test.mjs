@@ -136,3 +136,58 @@ test('missing apostrophes in negative contractions keep literal alternatives', (
   custom.setWords('doesnt');
   assert.equal(accept(custom, 'koilny'), 'doesnt');
 });
+
+test('bundled rules only select exact dictionary readings on both hands', () => {
+  const model = JSON.parse(resource('context.json'));
+  const known = new Set(words.split(' ').slice(0, 10000));
+  const rightKeys = 'yuiophjkl;nm,./', leftKeys = 'trewqgfdsabvcxz';
+  for (const [src, dst] of [[leftKeys, rightKeys], [rightKeys, leftKeys]]) {
+    const fold = w => Array.from(w, ch => dst[src.indexOf(ch)] ?? ch).join('');
+    let count = 0;
+    for (const [head, rules] of Object.entries(model)) {
+      assert.ok(known.has(head));
+      for (const [prefix, winner] of Object.entries(rules)) {
+        assert.ok(prefix.split(' ').length <= 3);
+        assert.ok(known.has(winner));
+        assert.equal(fold(head), fold(winner));
+        count++;
+      }
+    }
+    assert.equal(count, 2936);
+  }
+});
+
+test('Free typing preferences can override the base, then revert without training it', () => {
+  const model = JSON.parse(resource('context.json'));
+  for (const [leftHand, key] of [[false, 'liyl'], [true, 'sets']]) {
+    const d = makeDecoder(words, leftHand, model);
+    const id = d.voteID('ok ', key, 'sets');
+    const other = d.voteID('ok ', key, 'lets');
+    assert.match(id, /^v1\.\d+\.\d+$/);
+    assert.equal(d.voteID('unknownzzzz ', key, 'sets'), '');
+    assert.equal(d.voteID('ok ', 'xyz', 'sets'), '');
+    const pick = () => accept(d, key, 'ok ');
+    assert.equal(pick(), 'lets');
+    d.setPractice({}, {}, false, { [id]: 2 });
+    assert.equal(pick(), 'lets');
+    d.setPractice({}, {}, false, { [id]: 3 });
+    assert.equal(pick(), 'sets');
+    assert.equal(accept(d, key, 'and '), 'lets');
+    d.setPractice({}, {}, false, { [id]: 3, [other]: 3 });
+    assert.equal(pick(), 'lets');
+    d.setPractice({}, {}, false, { [id]: 4, [other]: 3 });
+    assert.equal(pick(), 'sets');
+    d.setWords('ok lets');
+    assert.equal(pick(), 'lets');
+    d.setWords('');
+    d.setPractice({}, {});
+    assert.equal(pick(), 'lets');
+  }
+});
+
+test('Adaptive can display a rival even with high confidence in the same default', () => {
+  const options = ['would', 'world', 'ooulk'];
+  assert.equal(right.confidence('ooulk', 'would', options, true), 2);
+  assert.equal(right.confidence('ooulk', 'would', options, true, true), 1);
+  assert.equal(right.confidence('hillo', 'hello', ['hello','hillo'], true, true), 2);
+});

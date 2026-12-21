@@ -53,7 +53,7 @@ for exe, location, bundle, src in components:
     contents = app / "Contents"
     binary = contents / "MacOS" / "Zerkalo"
     expected = {contents / "Info.plist", contents / "_CodeSignature/CodeResources", binary}
-    for name in ("engine.js", "words.txt", "Credits.txt", "Zerkalo.icns", "ZerkaloTemplate.tiff"):
+    for name in ("engine.js", "words.txt", "Credits.txt", "context.json", "Zerkalo.icns", "ZerkaloTemplate.tiff"):
         path = contents / "Resources" / name
         expected.add(path)
         if name != "ZerkaloTemplate.tiff":

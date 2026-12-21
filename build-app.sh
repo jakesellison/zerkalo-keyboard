@@ -27,7 +27,7 @@ cp app/Info.plist "$app/"
 if [[ "$name" == Private/* ]]; then
   /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier studio.redducks.ZerkaloLabTests" "$app/Info.plist"
 fi
-cp engine/{engine.js,words.txt,Credits.txt} assets/Zerkalo.icns "$app/Resources"
+cp engine/{engine.js,words.txt,Credits.txt,context.json} assets/Zerkalo.icns "$app/Resources"
 menu=assets/ZerkaloTemplate.imageset
 tiffutil -cathidpicheck "$menu/ZerkaloTemplate.png" "$menu/ZerkaloTemplate@2x.png" -out "$app/Resources/ZerkaloTemplate.tiff"
 swiftc -module-cache-path build/cache engine/Core.swift engine/Settings.swift engine/WordChoices.swift "${sources[@]}" "${args[@]}" -o "$app/MacOS/Zerkalo"

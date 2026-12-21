@@ -205,8 +205,9 @@ struct ResultContent: View {
 }
 struct Preferences: View {
     @ObservedObject var m: LabModel
-    private func choice<Value>(_ title: String, _ detail: String, _ selection: Binding<Value>) -> some View
-    where Value: CaseIterable & RawRepresentable & Hashable, Value.RawValue == String {
+    private func choice<Value: SettingOption>(_ title: String, _ detail: String, _ selection: Binding<Value>)
+        -> some View
+    {
         row(title, detail) { choiceMenu(title, selection) }.frame(minHeight: 35)
     }
     var body: some View {
@@ -220,15 +221,17 @@ struct Preferences: View {
                 Binding(get: { m.settings.typingHand }, set: { m.settings.hand = $0 }))
             Divider()
             choice(
-                "Corrections", "Careful requires exact matches. Bold repairs more typos.",
+                "Corrections", m.settings.correction.explanation,
                 $m.settings.correction)
             Divider()
             choice(
-                "Next words", "Phrases + AI uses Apple’s on-device model when available.",
+                "Next words", m.settings.prediction.explanation,
                 $m.settings.prediction)
             Divider()
-            choice("Suggestion panel", "Adaptive shows more choices for uncertain words.", $m.settings.panels)
+            choice("Suggestion panel", m.settings.panels.explanation, $m.settings.panels)
         }.padding(.vertical, 8)
+        Text("Learning").font(.headline)
+        LearningSettings(m: m)
         Text("Shortcuts").font(.headline)
         VStack(alignment: .leading, spacing: 14) {
             toggle(
@@ -268,8 +271,6 @@ func toggle(_ title: String, _ detail: String, _ binding: Binding<Bool>) -> some
 }
 struct DictionaryView: View {
     @ObservedObject var m: LabModel
-    @State private var confirm = false
-    @State private var cleared = false
     @FocusState private var focused: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -295,9 +296,18 @@ struct DictionaryView: View {
                 Button("Save changes") { m.saveWords() }.buttonStyle(Action(primary: true))
                     .disabled(!m.dirty || m.vocabulary.count > 20000).settingsTarget("dictionary-save")
             }
-            Divider().padding(.vertical, 6)
+        }.padding(.vertical, 8)
+    }
+}
+private struct LearningSettings: View {
+    @ObservedObject var m: LabModel
+    @State private var confirm = false
+    @State private var expanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
             toggle(
-                "Learn corrections", "Learn from Guided and Free typing on this Mac.",
+                "Learn from Practice", "Learn from Guided tests and choices in Free typing.",
                 Binding(
                     get: { m.settings.learn },
                     set: { value in
@@ -308,32 +318,50 @@ struct DictionaryView: View {
                     }))
             Divider()
             toggle(
-                "Learned assistance", "Use your learned patterns in Practice and other apps.",
+                "Learned assistance",
+                m.settings.useLearnedCorrections
+                    ? "Apply your patterns with Balanced or Bold corrections."
+                    : "Your patterns stay saved. Typing uses the base model.",
                 $m.settings.useLearnedCorrections)
             Divider()
-            let hand = m.settings.typingHand.rawValue
-            let stats = m.settings.practiceCounts?[hand] ?? PracticeCounts()
-            let profile = stats.applying(to: m.settings.practiceProfiles?[hand])
-            let summary =
-                profile.count == 0 && stats.count > 0
-                ? "\(stats.count) \(stats.count==1 ? "correction":"corrections") counted. Patterns appear after repeated slips."
-                : profile.description
-            row(
-                hand + " hand",
-                cleared && profile.count == 0 && stats.count == 0
-                    ? "Cleared. New practice starts fresh." : summary
-            ) {
-                Button("Forget all…") { confirm = true }.buttonStyle(Action()).settingsTarget(
-                    "dictionary-forget")
+            DisclosureGroup(isExpanded: $expanded) {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach([m.settings.typingHand, m.settings.typingHand.other], id: \.self) { hand in
+                        let stats = m.settings.practiceCounts?[hand.rawValue] ?? PracticeCounts()
+                        let profile = stats.applying(to: m.settings.practiceProfiles?[hand.rawValue])
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(hand.rawValue + " hand").font(.system(size: 13, weight: .medium))
+                            ForEach(profile.details, id: \.self) { detail in
+                                Text(detail).caption().fixedSize(horizontal: false, vertical: true)
+                            }
+                            if profile.count == 0 {
+                                Text(
+                                    stats.count == 0
+                                        ? "No patterns yet."
+                                        : "Waiting for the same correction or choice to repeat."
+                                ).caption()
+                            }
+                        }
+                    }
+                    Divider()
+                    row("Reset learning", "Clears both hands. Keeps your dictionary and History.") {
+                        Button("Reset…") { confirm = true }.buttonStyle(Action())
+                    }
+                }.padding(.top, 12)
+            } label: {
+                Text("Learned patterns").font(.system(size: 14, weight: .medium))
             }
         }.padding(.vertical, 8)
-            .alert("Forget learned corrections?", isPresented: $confirm) {
+            .alert("Reset learning for both hands?", isPresented: $confirm) {
                 Button("Cancel", role: .cancel) {}
-                Button("Forget all", role: .destructive) {
-                    m.forgetCorrections(); cleared = true
+                Button("Reset learning", role: .destructive) {
+                    m.forgetCorrections()
+                    expanded = false
                 }
             } message: {
-                Text("Clears patterns for both hands. Your dictionary and History stay intact.")
+                Text(
+                    "This removes your learned patterns and choice counts. Your dictionary and History stay intact."
+                )
             }
     }
 }
@@ -394,13 +422,20 @@ struct Rules: View {
 }
 
 private extension PracticeProfile {
-    var description: String {
+    var details: [String] {
         var labels = substitutions.keys.sorted().map { token in
-            String(token.suffix(1)).uppercased() + " → " + String(token.prefix(1)).uppercased()
+            "You sometimes press “" + String(token.suffix(1)).uppercased() + "” when you mean “"
+                + String(token.prefix(1)).uppercased() + "”."
         }
-        labels += omissions.values.sorted().map { "Suggest “" + $0 + "”" }
-        if missedRepeats { labels.append("Repeated keys") }
-        return labels.isEmpty
-            ? "Repeated slips in Practice will appear here." : labels.joined(separator: "   ·   ")
+        labels += omissions.values.sorted().map { "Suggest “" + $0 + "” if you skip its first key." }
+        if missedRepeats { labels.append("Suggest words when you miss a repeated key.") }
+        let choices = readingVotes?.count ?? 0
+        if choices > 0 {
+            labels.append(
+                choices == 1
+                    ? "One repeated word choice in Free typing."
+                    : "\(choices) repeated word choices in Free typing.")
+        }
+        return labels
     }
 }

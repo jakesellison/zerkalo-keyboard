@@ -15,7 +15,8 @@ def svg(name):
 # Compute the examples with the shipping decoder without sending the full
 # dictionary and typing engine to every visitor.
 script = (engine / 'engine.js').read_text() + """
-const decoder=makeDecoder(require('fs').readFileSync('words.txt','utf8').trim());
+const read = name => require('fs').readFileSync(name, 'utf8');
+const decoder=makeDecoder(read('words.txt').trim(), false, JSON.parse(read('context.json')));
 const matches={};
 for(const context of ['hello','I']){
  const [,,first,second]=decoder.decode('ooulk',context+' ',false,true,true);

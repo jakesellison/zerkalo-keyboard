@@ -1,6 +1,8 @@
-# Offline context experiment
+# Offline context model
 
-The keyboard can represent several words with the same keys. This experiment asks whether the previous one, two or three words help choose among exact matches. The shipping app uses the original ranking. Only the evaluation command loads a model. No model data or saved reports are checked in.
+The keyboard can represent several words with the same keys. The app and keyboard ship the conservative [context.json](../../engine/context.json) table. It uses one to three previous words to choose among existing exact matches. The [training manifest](training-v1.json) records source hashes and counts. Both the table and manifest come from public data. Private practice reports stay outside Git.
+
+To verify a rebuild, compare `build/context/conservative.json` with `engine/context.json` using `cmp`. Changes to vocabulary ordering also require a new namespace for word-choice IDs in `engine.js` or a migration from the existing IDs.
 
 ## Data
 
@@ -47,4 +49,4 @@ On a development Mac with a [frozen baseline](../../MODEL.md#checking-the-model)
 ./build-app.sh --regress --conservative
 ```
 
-These commands replay eligible Guided attempts including mistakes and edits through the native composer. A single newly lost first choice or top-four result fails the gate, even if the total improves. Review the gains and losses separately. No command installs the trial in an editor.
+The first command uses the bundled model. The two flags override it with the full and conservative builds in the local build folder, respectively. These commands replay eligible Guided attempts including mistakes and edits through the native composer. A single newly lost first choice or top-four result fails the gate, even if the total improves. Review the gains and losses separately. No command installs the trial in an editor.

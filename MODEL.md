@@ -1,6 +1,6 @@
 # How Zerkalo learns
 
-Zerkalo builds a personal correction profile on this Mac. In Dictionary, **Learn corrections** controls whether Practice updates the profile. **Learned assistance** controls whether Practice and the keyboard use it. Turning off assistance preserves your profile and leaves standard corrections and personal dictionary entries available. The keyboard loads changes when you focus an editor.
+Zerkalo builds a personal correction profile on this Mac. In Typing, **Learn from Practice** controls whether Practice updates the profile. **Learned assistance** controls whether Practice and the keyboard use it. Turning off assistance preserves your profile and leaves standard corrections and personal dictionary entries available. The keyboard loads changes when you focus an editor.
 
 ## From keys to words
 
@@ -11,6 +11,12 @@ Zerkalo builds a personal correction profile on this Mac. In Dictionary, **Learn
 
 The decoder counts the words that follow each phrase in its bundled examples and the text you add to Dictionary. It tries the longest matching phrase first, up to five words. A tie falls back to a shorter match. For example, “a different” favors “model” and “two different” favors “modes”. Both choices stay available. A matching phrase of two or more words can keep the default even if a next-word prediction favors its rival.
 
+## Base model and personal choices
+
+The app and input method each carry the same read-only [context model](engine/context.json). It contains 2,936 rules for 210 groups of ambiguous words. For example, after “inside the”, the keys for “came” can resolve to “cave”. The decoder checks up to three preceding words, longest first. A rule can only choose an existing exact reading. Explicit dictionary entries and matching phrase examples have priority.
+
+Free typing can build a personal preference above that table. For example, choose “modes” over “model” three times at the beginning of a fresh passage. With assistance enabled, “modes” can then come first there. A choice after a different word has its own count. If two choices tie, the decoder falls back to its usual ranking. The profile works with Balanced and Bold. Turning off assistance or resetting learning leaves the base model intact.
+
 ## What changes with practice
 
 | Source | Evidence | When it takes effect |
@@ -19,14 +25,15 @@ The decoder counts the words that follow each phrase in its bundled examples and
 | Guided with History | Repeatedly skipped initial letter | Three tests and at least one quarter of attempts at that word. Adds a choice only. |
 | Guided with History | Missed repeated physical key, including two different letters on one key | Two tests. Adds a choice only. |
 | Free typing or guided without History | A confirmed single letter slip or missed repeat | Three matching examples. Letter substitutions get a weight of 0.12 unless guided evidence is stronger. Repeats add choices only. |
+| Free typing | A deliberate pick between exact readings of at least three keys, with no deleted keys | Three matching picks and a unique lead for this hand and preceding word, or the start of a passage. Both choices and any preceding word must be in the first 10,000 dictionary entries. |
 
 The app keeps the most recent 40 eligible saved tests for training. It checks trial identifiers, hand, word count and target alignment. Copies of a test cannot amplify its evidence. Trials containing opposite-hand letters are excluded. The two hands have separate rules. The adaptive exercise picker uses a shorter history for selecting passages and drills.
 
-In Free typing, a selected dictionary correction, a single deleted and replaced letter in a correctly typed dictionary word, or a target you enter can supply evidence. Cycling through choices replaces the contribution for that word. Reopening it withdraws the contribution. Automatic guesses and whole-word predictions never train this path. The settings contain counts by hand, letter and physical key, plus a count of missed repeats. These counts last until **Forget all**. The app does not automatically archive Free typing text.
+In Free typing, a selected dictionary correction, a single deleted and replaced letter in a correctly typed dictionary word, or a target you enter can supply evidence. Cycling through choices replaces the contribution for that word. Reopening it withdraws the contribution. Automatic guesses and whole-word predictions never train this path. The settings contain counts by hand, letter and physical key, plus a count of missed repeats. Word choices also store counts by versioned dictionary IDs for the previous and selected word. These IDs can be mapped back to words. Clear the counts in **Typing → Learned patterns → Reset**. The app does not automatically archive Free typing text.
 
 ## Checking the model
 
-The [offline context experiment](tools/context/README.md) compares the usual ranking with two trained alternatives on public sentences and a private regression baseline. The installed keyboard does not load these experimental tables.
+The [offline context experiment](tools/context/README.md) compares the usual ranking with two trained alternatives on public sentences and a private regression baseline. The installed keyboard uses the conservative table. The larger candidate stays in the local build directory.
 
 For a private regression check, run `./build-app.sh --baseline` on the reference version before changing the decoder. Run `./build-app.sh --regress` after a change. These commands require learning to be enabled and use up to 40 eligible Guided tests. They replay the recorded letters and deletions through the first commit using the previously accepted words for context. They skip unsupported actions, escapes, known off-hand input and attempts without physical keys. Manual choices, personal vocabulary, learned assistance and live predictions are excluded so the check measures only the default ranking.
 

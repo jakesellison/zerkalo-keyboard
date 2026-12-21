@@ -10,7 +10,7 @@ The [welcome sheet](Welcome.swift) uses the same hand mapping as the keyboard. C
 
 Guided practice opens in **Adaptive** with two related sentences. Use the collection and length menus above the passage to choose one, two or four sentences, shuffle all 200 sentences, or pick Everyday, Messages, Work or Stories. The arrow loads another passage. On the results screen, **Next test** (Return) starts a fresh passage and **Try again** (Command–Return) repeats the same text. Choose **Exercises** in the Practice header to browse drills.
 
-Adaptive favors missed and corrected words, keys you confused, and pauses between letters. Clean attempts reduce those weights. Only completed guided tests contribute. If saving is enabled, Lab reads up to twelve recent completed reports on launch. Otherwise it adapts within the current session. All exercise text comes from the bundled library. Practice stays on your Mac. When **Learn corrections** and **Save completed tests** are enabled, the app uses saved guided tests to update keyboard preferences for repeated slips. See [Practice learning](../MODEL.md#what-changes-with-practice).
+Adaptive favors missed and corrected words, keys you confused, and pauses between letters. Clean attempts reduce those weights. Only completed guided tests contribute. If saving is enabled, Lab reads up to twelve recent completed reports on launch. Otherwise it adapts within the current session. All exercise text comes from the bundled library. Practice stays on your Mac. When **Learn from Practice** and **Save completed tests** are enabled, the app uses saved guided tests to update keyboard preferences for repeated slips. See [Practice learning](../MODEL.md#what-changes-with-practice).
 
 ## Start a session
 
@@ -52,9 +52,9 @@ The keyboard guide uses a US MacBook layout. The shaded keys belong to your typi
 
 ## Learning in Free typing
 
-**Dictionary → Learned assistance** applies patterns from your practice history. Leave it off with **Learn corrections** on to measure your typing without personalized corrections. This also applies to the system keyboard when you focus an editor.
+**Typing → Learned assistance** applies patterns from your practice history. Leave it off with **Learn from Practice** on to measure your typing without personalized corrections. This also applies to the system keyboard when you focus an editor.
 
-With **Dictionary → Learn corrections** on, the counter next to the word count tracks corrections from this run. Pick a suggestion and press Space, fix a single mistyped letter with Backspace, or label an attempt in **Review word**. An exact word, a guess accepted without a correction, an ambiguous edit or a word containing an opposite-hand letter cannot teach a new slip. You can reopen a word with Backspace to withdraw its contribution. Selecting the counter opens Dictionary.
+With **Typing → Learn from Practice** on, the counter next to the word count tracks corrections from this run. Pick a suggestion and press Space, fix a single mistyped letter with Backspace, or label an attempt in **Review word**. An exact word, a guess accepted without a correction, an ambiguous edit or a word containing an opposite-hand letter cannot teach a new slip. You can reopen a word with Backspace to withdraw its contribution. Selecting the counter opens Typing. Picking between common exact readings three times in the same context can teach a word preference.
 
 A recurring substitution or missed repeat takes three examples to activate in this mode. The counts stay in keyboard settings on this Mac. You do not have to save or export anything. See [How Zerkalo learns](../MODEL.md).
 

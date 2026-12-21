@@ -31,8 +31,9 @@ struct Search: View {
         case .exercises: "Adaptive practice, collections and drills"
         case .results: "Speed, accuracy, word review and export"
         case .archive: "Saved tests, progress and replay"
-        case .typing: "Appearance, hand, corrections, predictions and shortcuts"
-        case .words: "Personal vocabulary, phrases and learned corrections"
+        case .typing:
+            "Appearance, hand, corrections, predictions, suggestion panel, learning, learned assistance and shortcuts"
+        case .words: "Personal vocabulary and phrases"
         case .rules: "Keyboard settings for individual apps"
         }
     }

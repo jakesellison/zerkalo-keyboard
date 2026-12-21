@@ -356,10 +356,13 @@ final class LabModel: ObservableObject {
         updateTraining(trials[i])
     }
 
-    private func updateTraining(_ trial: Trial, selected: Bool = false, remove: Bool = false) {
+    private func updateTraining(
+        _ trial: Trial, selected: Bool = false, remove: Bool = false, prefix: String? = nil
+    ) {
         guard eligibleTrials.contains(trial.id), let hand = trial.hand else { return }
         let old = contributions[trial.id]
-        let next = remove || !settings.learn ? nil : PracticeSlip.detect(trial, selected: selected)
+        let next =
+            remove || !settings.learn ? nil : PracticeSlip.detect(trial, selected: selected, prefix: prefix)
         if remove { eligibleTrials.remove(trial.id) }
         guard next != old else { return }
         var counts = settings.practiceCounts ?? [:]
@@ -714,8 +717,11 @@ final class LabModel: ObservableObject {
                 composer.choice = composer.readings.dropFirst(2).firstIndex(of: word)
                 commit(key)
             } else {
-                // The Lab already shows the current choices inline.
-                composer.cycle()
+                if composer.presentation == .hidden && composer.suggestions != nil {
+                    composer.revealed = true
+                } else {
+                    composer.cycle()
+                }
                 steps.append(trace(key, composer))
                 scheduleFinish()
             }
@@ -782,7 +788,9 @@ final class LabModel: ObservableObject {
                 offHandKeys: offHandKeys[position, default: 0]))
         if parts.isEmpty, settings.learn, !skipWord, !predicted, key != "Esc", let trial = trials.last {
             eligibleTrials.insert(trial.id)
-            if exercise.isEmpty { updateTraining(trial, selected: c.choice != nil && c.editBase == nil) }
+            if exercise.isEmpty {
+                updateTraining(trial, selected: c.choice != nil && c.editBase == nil, prefix: c.prefix)
+            }
         }
         parts = []; originalGuess = nil; skipWord = false
         steps = []; position += 1
@@ -837,7 +845,7 @@ final class LabModel: ObservableObject {
         trials.append(trial)
         composer = old; _ = composer.finish(space: true)
         composer.settings = practiceSettings
-        if exercise.isEmpty { updateTraining(trial, selected: true) }
+        if exercise.isEmpty { updateTraining(trial, selected: true, prefix: old.prefix) }
         elapsed = 0; clock = ProcessInfo.processInfo.systemUptime;
         reviewUntil = ProcessInfo.processInfo.systemUptime + 2
         predict()

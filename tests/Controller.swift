@@ -10,6 +10,18 @@ func exerciseController() {
     func check(_ ok: Bool, _ label: String) {
         if !ok { print("FAILED", label, view.string.debugDescription, view.markedRange()); exit(1) }
     }
+    for hand in TypingHand.allCases {
+        var probe = Composer(prefix: "inside the ", oneHand: true)
+        probe.settings.hand = hand
+        probe.append(probe.physicalKeys("cave"))
+        check(probe.engine.hasBaseModel && probe.final == "cave", "bundled model for " + hand.rawValue)
+    }
+    var probe = Composer(prefix: "I ", oneHand: true)
+    probe.append("ooulk")
+    probe.consider(["would"])
+    check(probe.presentation == .compact && probe.final == "would", "Adaptive surfaces world alongside would")
+    probe.settings.panels = .manual
+    check(probe.presentation == .hidden && probe.final == "would", "visibility leaves Space unchanged")
     @discardableResult
     func send(
         _ chars: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = [],

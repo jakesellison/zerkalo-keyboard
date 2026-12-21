@@ -24,6 +24,7 @@ final class Engine {
     }
     let js = JSContext()!
     var decoder: JSValue?
+    private(set) var hasBaseModel = false
     var lastRead = Date.distantPast
     private var appliedVocabulary = ""
     private var practice: PracticeProfile?
@@ -33,6 +34,7 @@ final class Engine {
             "setPractice",
             withArguments: [
                 profile?.substitutions ?? [:], profile?.omissions ?? [:], profile?.missedRepeats ?? false,
+                profile?.readingVotes ?? [:],
             ])
         practice = profile
     }
@@ -44,7 +46,17 @@ final class Engine {
             let words = try? String(contentsOf: resources.appendingPathComponent("words.txt"), encoding: .utf8)
         else { return }
         js.evaluateScript(script)
-        decoder = js.objectForKeyedSubscript("makeDecoder")?.call(withArguments: [words, hand == .left])
+        var args: [Any] = [words, hand == .left]
+        if let data = try? String(
+            contentsOf: resources.appendingPathComponent("context.json"), encoding: .utf8),
+            let model = js.objectForKeyedSubscript("JSON")?.invokeMethod("parse", withArguments: [data]),
+            model.isObject, !model.isArray, js.exception == nil
+        {
+            args.append(model)
+            hasBaseModel = true
+        }
+        js.exception = nil
+        decoder = js.objectForKeyedSubscript("makeDecoder")?.call(withArguments: args)
         reload()
     }
     func reload(force: Bool = false) {
@@ -388,8 +400,9 @@ struct Suggestions: Equatable {
 
 extension Composer {
     enum Presentation: Int { case full, compact, hidden }
-    var confidence: Presentation {
-        let args: [Any] = [raw, final, Array(readings.dropFirst(2)), contextual]
+    var confidence: Presentation { visibility(adaptive: false) }
+    private func visibility(adaptive: Bool) -> Presentation {
+        let args: [Any] = [raw, final, Array(readings.dropFirst(2)), contextual, adaptive]
         let score = engine.decoder?.invokeMethod("confidence", withArguments: args)?.toInt32() ?? 0
         return Presentation(rawValue: Int(score)) ?? .full
     }
@@ -400,7 +413,7 @@ extension Composer {
         if hasTerminator { return .hidden }
         if (choosingCapital || endingStem != nil) && settings.panels != .manual { return .full }
         switch settings.panels {
-        case .adaptive: return confidence
+        case .adaptive: return visibility(adaptive: true)
         case .full: return .full
         case .manual: return .hidden
         }

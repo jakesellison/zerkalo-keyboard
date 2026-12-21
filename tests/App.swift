@@ -36,7 +36,7 @@ func runChecks(_ app: AppDelegate) {
             practiceFrames["menu-" + $0]!
         }
         let switches = practiceFrames.filter { $0.key.hasPrefix("switch-") }.map { $0.value }
-        precondition(switches.count >= 3, "Missing shortcut switches")
+        precondition(switches.count >= 6, "Missing shortcut switches")
         precondition(
             menus.allSatisfy { $0.width > 0 && $0.size == menus[0].size }, "Inconsistent menu sizes: \(menus)")
         precondition(
@@ -45,7 +45,21 @@ func runChecks(_ app: AppDelegate) {
     }
     let original = model.settings
     model.settings.appearance = .dark
+    model.settings.useLearnedCorrections = false
     checkPreferences("zerkalo-settings.png")
+    precondition(
+        practiceFrames["switch-Learn from Practice"] != nil
+            && practiceFrames["switch-Learned assistance"] != nil)
+    let preview = NSHostingView(
+        rootView: SettingChoices(selection: Binding.constant(Panels.adaptive)) {}.background(canvas))
+    preview.appearance = NSAppearance(named: .darkAqua)
+    preview.setFrameSize(preview.fittingSize)
+    preview.layoutSubtreeIfNeeded()
+    precondition(preview.bounds.height > 130 && preview.bounds.width == 328)
+    let rep = preview.bitmapImageRepForCachingDisplay(in: preview.bounds)!
+    preview.cacheDisplay(in: preview.bounds, to: rep)
+    try! rep.representation(using: .png, properties: [:])!.write(
+        to: URL(fileURLWithPath: "build/panel-explainer.png"))
     model.settings.appearance = .light
     model.settings.hand = .left
     model.settings.prediction = .off
@@ -69,8 +83,7 @@ func runChecks(_ app: AppDelegate) {
         model.vocabulary = "Zerkalo\nRed Ducks\nCan we meet on Friday?"
         capture(.words, "dictionary" + suffix)
         aligned([
-            "dictionary-editor", "dictionary-save", "dictionary-forget", "switch-Learn corrections",
-            "switch-Learned assistance",
+            "dictionary-editor", "dictionary-save",
         ])
         precondition(model.dirty)
         model.vocabulary = ""

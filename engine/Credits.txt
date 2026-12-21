@@ -49,3 +49,12 @@ streaming Twitter API, in accordance with Twitter's Developer Agreement &
 Policy. This software gives statistics about words that are commonly used on
 Twitter; it does not display or republish any Twitter content.
 
+
+Zerkalo context model v1 (context.json). Derived by Red Ducks Studio from
+English sentences by Tatoeba contributors (https://tatoeba.org/en/downloads,
+CC BY 2.0 FR, https://creativecommons.org/licenses/by/2.0/fr/) and the Common
+Pile Ubuntu IRC archive (https://huggingface.co/datasets/common-pile/ubuntu_irc,
+shard 00007, identified as public domain by the provider). Text was filtered,
+normalized, deduplicated and converted to frequency-based word choices for
+ambiguous keys. See tools/context/README.md for provenance and training steps.
+Kandpal et al., The Common Pile v0.1, https://arxiv.org/abs/2506.05209.

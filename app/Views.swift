@@ -63,25 +63,24 @@ struct FieldMenu<Content: View>: View {
     @ViewBuilder var content: () -> Content
     var body: some View {
         Menu(content: content) {
-            HStack(spacing: 8) {
-                Text(value).font(.system(size: 13, weight: .medium)).foregroundStyle(ink).lineLimit(1)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(muted)
-            }.padding(.horizontal, 10).frame(width: width, height: 28)
-                .background(softFill, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .contentShape(Rectangle())
+            FieldLabel(value: value, width: width)
         }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
             .accessibilityLabel(title).accessibilityValue(value)
             .settingsTarget("menu-" + title)
     }
 }
-func choiceMenu<Value>(_ title: String, _ selection: Binding<Value>) -> some View
-where Value: CaseIterable & RawRepresentable & Hashable, Value.RawValue == String {
-    FieldMenu(title: title, value: selection.wrappedValue.rawValue) {
-        Picker(title, selection: selection) {
-            ForEach(Array(Value.allCases), id: \.self) { Text($0.rawValue).tag($0) }
-        }.pickerStyle(.inline).labelsHidden()
+struct FieldLabel: View {
+    let value: String
+    var width: CGFloat = 165
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(value).font(.system(size: 13, weight: .medium)).foregroundStyle(ink).lineLimit(1)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(muted)
+        }.padding(.horizontal, 10).frame(width: width, height: 28)
+            .background(softFill, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .contentShape(Rectangle())
     }
 }
 // Remove the outgoing page immediately. Only the incoming content animates,
@@ -415,7 +414,7 @@ struct LabView: View {
                                 .foregroundStyle(muted)
                             let n = m.freeCorrections
                             Button {
-                                m.page = .words
+                                m.page = .typing
                             } label: {
                                 HStack(spacing: 6) {
                                     Image(
@@ -428,12 +427,12 @@ struct LabView: View {
                                             ? "Learning off"
                                             : n == 0
                                                 ? (m.settings.useLearnedCorrections
-                                                    ? "Learning from corrections" : "Learning · Assistance off")
-                                                : "\(n) \(n==1 ? "correction":"corrections") counted")
+                                                    ? "Learning from Practice" : "Learning · Assistance off")
+                                                : "\(n) \(n==1 ? "example":"examples") counted")
                                 }.font(.system(size: 12)).padding(.horizontal, 6)
                             }.buttonStyle(QuietButton())
                                 .help(
-                                    "Choose a suggestion or set a target under Review word. Review learned patterns in Dictionary."
+                                    "Choose a suggestion or set a target under Review word. Review learned patterns in Typing."
                                 )
                         }
                         Spacer(minLength: 0)

@@ -31,7 +31,11 @@ struct Passage: Equatable {
         let draft = m.composer
         let target = m.target
         let shown = m.visibleDraft
-        choices = running && m.pad == nil && !draft.hasTerminator ? draft.suggestions : nil
+        let display = draft.presentation
+        var visible =
+            running && m.pad == nil && !draft.hasTerminator && display != .hidden ? draft.suggestions : nil
+        visible?.limited = display == .compact && (m.alternativeTarget ?? 2) < 4
+        choices = visible
         targetIndex = m.alternativeTarget.map { $0 - 2 }
         if !shown.isEmpty {
             if let target {

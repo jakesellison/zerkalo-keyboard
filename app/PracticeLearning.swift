@@ -105,8 +105,9 @@ enum PracticeLearning {
 enum PracticeSlip: Equatable {
     case substitution(String)
     case missedRepeat
+    case reading(String)
 
-    static func detect(_ trial: Trial, selected: Bool) -> Self? {
+    static func detect(_ trial: Trial, selected: Bool, prefix: String? = nil) -> Self? {
         let hand = trial.hand ?? .right
         let word = (trial.target ?? trial.chosen).lowercased()
         let raw = trial.raw.lowercased()
@@ -129,6 +130,15 @@ enum PracticeSlip: Equatable {
                 expected.indices.contains(i), key != expected[i]
             {
                 return .substitution(String(Array(word)[i]) + String(key))
+            }
+            // Only an explicit choice between exact readings counts. The
+            // default, predictions and Guided prompts must never vote.
+            if selected, typed == expected, erased.isEmpty, let prefix,
+                let id = Engine.forHand(hand).decoder?.invokeMethod(
+                    "voteID", withArguments: [prefix, raw, word])?.toString(),
+                !id.isEmpty
+            {
+                return .reading(id)
             }
             guard selected, raw != word else { return nil }
         }
@@ -154,6 +164,11 @@ enum PracticeSlip: Equatable {
 
     func adjust(_ stats: inout PracticeCounts, by delta: Int) {
         switch self {
+        case .reading(let id):
+            var votes = stats.readingVotes ?? [:]
+            let count = votes[id, default: 0] + delta
+            votes[id] = count > 0 ? count : nil
+            stats.readingVotes = votes.isEmpty ? nil : votes
         case .missedRepeat: stats.repeats = max(0, stats.repeats + delta)
         case .substitution(let pair):
             let count = stats.substitutions[pair, default: 0] + delta

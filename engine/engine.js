@@ -269,7 +269,7 @@ function makeDecoder(words, leftHand = false, contextModel = null) {
     }
     return '';
   }
-  // Optional offline experiment. The most common reading identifies the
+  // Bundled offline phrase counts. The most common reading identifies the
   // same collision on either hand. Never introduce a new candidate.
   function collisionChoice(prefix, dict) {
     if (!contextModel || dict.length < 2) return '';
@@ -281,6 +281,31 @@ function makeDecoder(words, leftHand = false, contextModel = null) {
       if (word && dict.includes(word)) return word;
     }
     return '';
+  }
+  // Version 1 IDs refer to words.txt. Bump the namespace if its order changes.
+  // Zero is a word at the start of a fresh context, never an unknown word.
+  let readingVotes = new Map();
+  function readingID(prefix, word) {
+    const prior = prefix.trim().toLowerCase().split(/\s+/).at(-1);
+    const previous = prior ? rank(prior) : 0;
+    return previous <= 10000 && rank(word) <= 10000 ? 'v1.' + previous + '.' + rank(word) : '';
+  }
+  function voteID(prefix, raw, word) {
+    const dict = index.get(raw) || [];
+    if (raw.length < 3 || !dict.includes(word) || rank(dict[1] || '') > 10000) return '';
+    return readingID(prefix, word);
+  }
+  function preferredReading(prefix, dict) {
+    if (!readingVotes.size || dict.length < 2) return '';
+    let best = '', highest = 2;
+    for (const word of dict) {
+      const votes = readingVotes.get(readingID(prefix, word)) || 0;
+      if (votes > highest) {
+        best = word;
+        highest = votes;
+      } else if (votes === highest) best = '';
+    }
+    return best;
   }
   // The caller supplies the text before the cursor and the live keystrokes.
   function context(before, keys, normal, oneHand) {
@@ -317,7 +342,8 @@ function makeDecoder(words, leftHand = false, contextModel = null) {
     const list = [...mine.map((m) => m.word), ...dict];
     const starters = !normal && !prefix.trim() && openings.get(key);
     const contextual = (starters && starters.size === 1 ? [...starters][0] : inContext(prefix, list)) ||
-      (likely && !tail && !mine.length && collisionChoice(prefix, dict));
+      (!normal && !tail && !mine.length && (likely || !prefix.trim()) &&
+        (preferredReading(prefix, dict) || (likely && collisionChoice(prefix, dict))));
     const saved = mine.find((m) => m.explicit)?.word;
     const plain =
       rank(key) < 4000 ||
@@ -627,7 +653,9 @@ function makeDecoder(words, leftHand = false, contextModel = null) {
   let substitutions = new Map(),
     omissions = new Map();
   let missedRepeats = false;
-  function setPractice(weights, skips, repeats = false) {
+  function setPractice(weights, skips, repeats = false, votes = {}) {
+    readingVotes = new Map(Object.entries(votes).filter(([id, n]) =>
+      /^v1\.\d{1,5}\.\d{1,5}$/.test(id) && Number.isSafeInteger(n) && n >= 3));
     missedRepeats = repeats;
     substitutions = new Map();
     for (const [token, weight] of Object.entries(weights)) {
@@ -796,7 +824,7 @@ function makeDecoder(words, leftHand = false, contextModel = null) {
   }
   // A smaller frequency rank means a more common word. Keep visibility
   // independent of acceptance so hiding the panel cannot change Space.
-  function confidence(raw, word, options, contextual) {
+  function confidence(raw, word, options, contextual, adaptive = false) {
     const key = raw.toLowerCase(),
       w = word.toLowerCase(),
       code = signature(w);
@@ -810,6 +838,12 @@ function makeDecoder(words, leftHand = false, contextModel = null) {
       return 0;
     if (!code.startsWith(key) || !Number.isFinite(rank(w))) return 0;
     const exact = code === key;
+    // Only visibility changes. Leave measured confidence and Space alone.
+    if (adaptive && exact && key.length >= 3 && rank(w) <= 10000) {
+      const alternatives = options.filter(other =>
+        other.toLowerCase() !== w && rank(other) <= 10000 && signature(other.toLowerCase()) === key);
+      if (alternatives.length) return alternatives.length === 1 && alternatives[0] === options[1] ? 1 : 0;
+    }
     const rivals = options.filter((other) => {
       const name = other.toLowerCase();
       if (name === w || rank(name) > Math.min(20000, Math.max(1500, rank(w) * 8))) return false;
@@ -845,11 +879,13 @@ function makeDecoder(words, leftHand = false, contextModel = null) {
   return {
     decode,
     setPractice,
+    voteID,
     nearby,
     continuations,
     confidence,
     phraseChoice(prefix, options) {
-      return inContext(prefix, options, 2);
+      const exact = index.get(signature(options[0]?.toLowerCase() || '')) || [];
+      return inContext(prefix, options, 2) || preferredReading(prefix, exact) || collisionChoice(prefix, exact);
     },
     saved,
     knownWord(word) {

@@ -96,7 +96,10 @@ struct PracticeProfile: Codable, Equatable {
     var substitutions = [String: Double]()
     var omissions = [String: String]()
     var missedRepeats = false
-    var count: Int { substitutions.count + omissions.count + (missedRepeats ? 1 : 0) }
+    var readingVotes: [String: Int]?
+    var count: Int {
+        substitutions.count + omissions.count + (missedRepeats ? 1 : 0) + (readingVotes?.count ?? 0)
+    }
 }
 
 // Only fixed categories and aggregate counts cross the process boundary.
@@ -104,11 +107,14 @@ struct PracticeProfile: Codable, Equatable {
 struct PracticeCounts: Codable, Equatable {
     var repeats = 0
     var substitutions = [String: Int]()
+    // Versioned pairs of common vocabulary IDs, aggregated across Free typing.
+    var readingVotes: [String: Int]?
 
-    var count: Int { repeats + substitutions.values.reduce(0, +) }
+    var count: Int { repeats + substitutions.values.reduce(0, +) + (readingVotes?.values.reduce(0, +) ?? 0) }
 
     func applying(to base: PracticeProfile?) -> PracticeProfile {
         var result = base ?? PracticeProfile()
+        result.readingVotes = readingVotes?.filter { $0.value >= 3 }
         if repeats >= 3 { result.missedRepeats = true }
         for (pair, n) in substitutions where n >= 3 {
             // Confirmed choices alone have no denominator. Give them a small
