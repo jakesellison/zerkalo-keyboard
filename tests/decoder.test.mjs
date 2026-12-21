@@ -11,6 +11,16 @@ const right = makeDecoder(words);
 const left = makeDecoder(words, true);
 const accept = (decoder, keys, context = '') => decoder.decode(keys, context, false, true, true)[1];
 
+test('short openers need strong exact frequency evidence on either hand', () => {
+  for (const [decoder, keys] of [[right, 'ko'], [right, 'oi'], [left, 'dw'], [left, 'tw']])
+    assert.equal(decoder.shortOpening(keys), true, keys);
+  for (const text of ['hi', 'ok', 'no', 'you', 'i', 'KO', 'ko.', 'look'])
+    assert.equal(right.shortOpening(text), false, text);
+  const personal = makeDecoder(words);
+  personal.setWords('Ko');
+  assert.equal(personal.shortOpening('ko'), false);
+});
+
 test('offline collision rules are optional, longest first, and restricted to exact readings', () => {
   const model = { model: { just: 'modes', 'it just': 'model', 'call it just': 'modes', wrong: 'unrelated' } };
   for (const [isLeft, keys] of [[false, 'mokil'], [true, 'vwdes']]) {
@@ -172,12 +182,16 @@ test('Free typing preferences can override the base, then revert without trainin
     assert.equal(pick(), 'lets');
     d.setPractice({}, {}, false, { [id]: 3 });
     assert.equal(pick(), 'sets');
+    assert.ok(d.continuations('ok ').includes('sets'));
+    assert.ok(!d.continuations('hello ').includes('sets'));
     assert.equal(accept(d, key, 'and '), 'lets');
     d.setPractice({}, {}, false, { [id]: 3, [other]: 3 });
+    assert.ok(!d.continuations('ok ').includes('sets'));
     assert.equal(pick(), 'lets');
     d.setPractice({}, {}, false, { [id]: 4, [other]: 3 });
     assert.equal(pick(), 'sets');
     d.setWords('ok lets');
+    assert.equal(d.continuations('ok ')[0], 'lets');
     assert.equal(pick(), 'lets');
     d.setWords('');
     d.setPractice({}, {});
@@ -210,4 +224,142 @@ test('dictionary recovery only fills a unique interior gap and protects personal
   assert.equal(makeDecoder('flight fright').dictionaryRecovery('jihhy', 'jihhy'), null);
   assert.equal(makeDecoder('flight').dictionaryRecovery('jlihh', 'jlihh'), null);
   assert.equal(makeDecoder('letter').dictionaryRecovery('liyiu', 'liyiu'), null);
+});
+
+test('contractions follow exact readings on either hand and preserve real-word collisions', () => {
+  for (const [d, side, other] of [[right,'poiuy;lkjh/.,mn','qwertasdfgzxcvb'], [left,'qwertasdfgzxcvb','poiuy;lkjh/.,mn']]) {
+    const keys = w => Array.from(w, c => side[other.indexOf(c)] || c).join('');
+    for (const word of ["you're", "you'll", "we've", "they've", "they're", "should've", "that's", "what's"]) {
+      const plain = word.replace("'", '');
+      const raw = keys(plain);
+      const result = d.decode(raw,'',false,true,true);
+      assert.equal(result[1], word);
+      assert.ok(result.slice(2).includes(plain));
+      assert.ok(result.slice(2).includes(raw));
+      assert.ok(!d.decode(raw,'',true,false,true)[1].includes("'"));
+    }
+    for (const word of ['its','were','lets','well','cant','wont','ill','shell','wed','his','eve','york']) {
+      assert.ok(!accept(d, keys(word)).includes("'"), word);
+    }
+  }
+  const custom = makeDecoder(words);
+  custom.setWords('youre');
+  assert.equal(accept(custom,'youui'), 'youre');
+});
+
+test('the shipped decoder has word repair but no sentence review', () => {
+  assert.equal(right.reviewOptions, undefined);
+  assert.equal(right.reviewMirrors, undefined);
+  assert.equal(right.transposedReading('ypyinh', ['typing', 'toying']), 'typing');
+  assert.equal(right.restoredPair('yhoulh'), 'though');
+});
+
+const makeLegacyDecoder = runInNewContext(resource('engine.js') + '\n' + resource('../tools/legacy-review.js') + '\nmakeDecoder');
+const legacyLeft = makeLegacyDecoder(words, true);
+
+test('sentence review shortlists use folded proximity and leave dictionary entries alone', () => {
+  const d = makeLegacyDecoder(words);
+  assert.deepEqual(Array.from(d.reviewOptions(';;llo')), ['also']);
+  assert.equal(d.reviewOptions('onno;uk')[0], 'onboard');
+  for (const decoder of [d, legacyLeft]) {
+    assert.equal(decoder.reviewOptions('keybaord')[0], 'keyboard');
+    assert.equal(decoder.reviewOptions('tomorow')[0], 'tomorrow');
+    assert.equal(decoder.reviewOptions('keyboard').length, 0);
+    assert.equal(decoder.reviewOptions('app123').length, 0);
+    assert.equal(decoder.reviewRule('teh'), 'the');
+    assert.equal(decoder.reviewRule('sucess'), 'success');
+    assert.ok(decoder.reviewOptions('hillo').length <= 4);
+  }
+  d.setWords('teh\nkeybaord\nsucess');
+  assert.equal(d.reviewRule('sucess'), undefined);
+  assert.equal(d.reviewRule('teh'), undefined);
+  assert.equal(d.reviewOptions('keybaord').length, 0);
+});
+
+test('folded negative contractions need a nearby subject and respect saved spellings', () => {
+  const d = makeLegacyDecoder(words);
+  assert.equal(d.reviewNegative('kiouny', 'No it still '), "doesn't");
+  for (const prefix of ['', 'I saw ', 'they still ']) {
+    assert.equal(d.reviewNegative('kiouny', prefix), undefined);
+  }
+  d.setWords('kiouny');
+  assert.equal(d.reviewNegative('kiouny', 'it still '), undefined);
+});
+
+test('Strong repairs a dominant repeated physical key on either hand', () => {
+  const d = makeLegacyDecoder(words);
+  assert.equal(d.restoredPair('yhoulh'), 'though');
+  assert.equal(left.restoredPair('tgwrsg'), 'though');
+  assert.deepEqual(Array.from(d.reviewOptions('yhoulh', '', true, true)), ['though']);
+  assert.equal(d.reviewOptions('yhoulh', '', true, false).length, 0);
+  for (const key of ['yhouhh', 'ypyinh', 'h;ninh', 'yhouly']) assert.equal(d.restoredPair(key), '');
+  d.setWords('yhoulh');
+  assert.equal(d.restoredPair('yhoulh'), '');
+});
+
+test('only Strong sentence review considers plausible slips in real words', () => {
+  for (const isLeft of [false, true]) {
+    const d = makeLegacyDecoder(words, isLeft);
+    const options = (word, prefix = '') => Array.from(d.reviewOptions(word, prefix, true));
+    assert.equal(d.reviewOptions('leaning').length, 0);
+    assert.ok(options('leaning').includes('leaving'));
+    assert.ok(options('writin').includes('writing'));
+    assert.ok(!options('leaning').includes('leading'), 'distant key substitution');
+    assert.deepEqual(options('works'), [], 'common word');
+    assert.deepEqual(options('our'), [], 'short word');
+    assert.ok(options('leaning').length <= 3);
+    d.setWords('we are leaning');
+    assert.deepEqual(options('leaning', 'we are '), [], 'personal phrase');
+    d.setWords('leaning');
+    assert.deepEqual(options('leaning'), [], 'personal spelling');
+  }
+});
+
+test('Strong can compare exact common mirror readings without changing the space default', () => {
+  for (const isLeft of [false, true]) {
+    const d = makeLegacyDecoder(words, isLeft);
+    const keys = isLeft ? 'sets' : 'liyl';
+    const before = accept(d, keys);
+    assert.deepEqual(Array.from(d.reviewMirrors('sets')), ['sets', 'lets', 'sits']);
+    assert.deepEqual(Array.from(d.reviewMirrors('works')), ['works', 'words']);
+    assert.equal(d.reviewMirrors('sets', 'the sun ').length, 0);
+    assert.equal(d.reviewMirrors('let').length, 0);
+    assert.equal(accept(d, keys), before);
+    d.setWords('custom sets\nsets of');
+    assert.equal(d.reviewMirrors('sets', 'custom ').length, 0);
+    assert.equal(d.reviewMirrors('sets', '', 'of').length, 0);
+    d.setWords('Sets');
+    assert.equal(d.reviewMirrors('sets').length, 0);
+  }
+});
+
+test('Strong recovers a displaced key without changing the ordinary decoder', () => {
+  const d = makeLegacyDecoder(words);
+  const original = accept(d, 'li;ii');
+  const options = word => Array.from(d.reviewOptions(word, '', true, true));
+  assert.deepEqual(options('li;ii'), ['leave']);
+  assert.deepEqual(options('ni,uuli'), ['because']);
+  assert.ok(!d.reviewOptions('li;ii', '', true, false).includes('leave'));
+  assert.equal(accept(d, 'li;ii'), original);
+  assert.ok(!options('mangle').includes('angle'));
+  assert.equal(d.droppedG('lookin'), true);
+  for (const word of ['certain', 'cousin', 'begin', 'margin', 'protein']) assert.equal(d.droppedG(word), false);
+  d.setWords('lookin\nleave');
+  assert.equal(d.droppedG('lookin'), false);
+  assert.ok(!options('li;ii').includes('leave'));
+});
+
+test('sentence fragments require supported keys, a dictionary match and no saved override', () => {
+  const d = makeLegacyDecoder(words);
+  assert.equal(d.reviewFragment('recommend;tions', '')[0], 'recommendations');
+  assert.equal(d.reviewFragment('optimi.inh', '')[0], 'optimizing');
+  assert.equal(d.reviewFragment('analy.i', '')[0], 'analyze');
+  for (const token of ['word,word', 'example.com', 'host.io', 'foo/bar', 'name@site', 'v1.2', 'a.b.c']) {
+    assert.equal(d.reviewFragment(token, '').length, 0);
+  }
+  assert.equal(d.transposedReading('ypyinh', ['typing','toying']), 'typing');
+  assert.equal(d.transposedReading('ypyinh', ['toying','typing']), '');
+  d.setWords('recommendations');
+  assert.equal(d.reviewFragment('recommend;tions', '').length, 0);
+  assert.equal(legacyLeft.reviewFragment('recommend;tions', '').length, 0);
 });

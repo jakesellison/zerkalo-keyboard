@@ -19,25 +19,35 @@ struct Exercises: View {
                 } label: {
                     HStack(spacing: 16) {
                         Image(systemName: mode.icon).frame(width: 28).font(.title3)
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(mode.rawValue).font(.system(size: 14, weight: .semibold)).foregroundStyle(ink)
-                            if mode == .adaptive {
-                                Text(
-                                    focus.isEmpty
-                                        ? "Based on your misses, edits and timing"
-                                        : "Focus on " + focus.joined(separator: ", "))
-                            } else {
-                                Text(sample ?? "A mix from all four collections")
-                            }
-                        }.lineLimit(1)
+                        Text(mode.rawValue).font(.system(size: 14, weight: .medium)).foregroundStyle(ink)
+                            .frame(width: 82, alignment: .leading)
+                        if mode == .adaptive {
+                            Text(focus.isEmpty ? "Your practice patterns" : focus.joined(separator: "   "))
+                                .caption()
+                        } else if let sample {
+                            Text(sample).caption()
+                        } else {
+                            HStack(spacing: 11) {
+                                ForEach(
+                                    CollectionMode.allCases.filter { $0 != .adaptive && $0 != .mix }, id: \.self
+                                ) { category in
+                                    Image(systemName: category.icon).accessibilityLabel(category.rawValue)
+                                }
+                            }.foregroundStyle(muted)
+                        }
                         Spacer()
                         if sample != nil {
-                            Text("\(PracticeDeck.pairs.filter{$0.mode==mode}.count*2) sentences").caption()
-                                .fixedSize()
+                            let count = PracticeDeck.pairs.filter { $0.mode == mode }.count * 2
+                            Text(count.formatted()).caption().monospacedDigit()
+                                .accessibilityLabel("\(count) sentences").help("\(count) sentences")
                         }
                         Image(systemName: "chevron.right")
-                    }.padding(.horizontal, 14).padding(.vertical, 11).contentShape(Rectangle())
+                    }.lineLimit(1).padding(.horizontal, 14).frame(height: 44).contentShape(Rectangle())
                 }.buttonStyle(QuietButton())
+                    .help(
+                        sample
+                            ?? (mode == .adaptive
+                                ? "Based on misses, edits and timing" : "Mix all four collections"))
                 if mode == .mix { Divider() }
             }
         }
@@ -63,14 +73,14 @@ struct Exercises: View {
             HStack(spacing: 16) {
                 Image(systemName: icon).foregroundColor(ink).frame(width: 28).font(.title3)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(ink)
-                    Text(text).foregroundColor(muted).lineLimit(1)
+                    Text(title).font(.system(size: 14, weight: .medium)).foregroundStyle(ink)
+                    Text(text).caption().lineLimit(1)
                 }
                 Spacer()
                 Text("\(text.split(separator:" ").count) words").caption().fixedSize()
                 Image(systemName: "chevron.right").foregroundColor(muted)
-            }.padding(14).contentShape(Rectangle())
-        }.buttonStyle(QuietButton())
+            }.padding(.horizontal, 14).padding(.vertical, 9).contentShape(Rectangle())
+        }.buttonStyle(QuietButton()).help(text)
         Divider()
     }
 }
@@ -127,11 +137,11 @@ struct ResultsView: View {
         }
         if m.showingTest, let baseline = m.previousWPM, let speed = Int(stats.wpm) {
             let delta = speed - baseline
-            Text(
-                delta == 0
-                    ? "Same speed as your previous run"
-                    : "\(delta>0 ? "+":"")\(delta) WPM compared with your previous run (\(baseline) WPM)"
-            ).caption()
+            Label(
+                "\(delta > 0 ? "+" : "")\(delta) WPM vs. last run",
+                systemImage: delta == 0 ? "equal" : delta > 0 ? "arrow.up.right" : "arrow.down.right"
+            )
+            .caption().help("Previous run: \(baseline) WPM")
         }
         ResultContent(m: m, stats: stats, session: !m.showingTest)
     }
@@ -157,17 +167,19 @@ struct ResultContent: View {
             if !stats.guided.isEmpty {
                 Text("Raw WPM  \(stats.rawWPM)").help("All accepted words, including misses.")
             }
-            Text("Time  \(stats.elapsed)").help("Active typing time, excluding pauses.")
-            Text("Keys saved  \(stats.trials.reduce(0){$0+$1.saved})")
+            Label(stats.elapsed, systemImage: "timer").help("Active typing time, excluding pauses.")
+            Label("\(stats.trials.reduce(0){$0+$1.saved}) keys saved", systemImage: "keyboard")
         }.caption().monospacedDigit()
         if stats.wpm != "—" {
             SpeedChart(samples: stats.speeds, session: session) { trial in m.selected = trial }
         }
         if !stats.guided.isEmpty {
             HStack(spacing: 10) {
-                Text("\(stats.guided.filter{$0.finalHit==true}.count) of \(stats.guided.count) matched")
+                let hits = stats.guided.filter { $0.finalHit == true }.count
+                Label("\(hits) / \(stats.guided.count)", systemImage: "checkmark")
+                    .help("Words matched").accessibilityLabel("\(hits) of \(stats.guided.count) words matched")
                 Text("·")
-                Text("\(stats.accuracy(true)) on the first guess")
+                Text("First guess  \(stats.accuracy(true))")
                 Spacer()
                 let tricky = stats.misses.prefix(5)
                 if !tricky.isEmpty {
@@ -207,59 +219,128 @@ struct ResultContent: View {
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 2)
     }
 }
+private struct HandDiagram: View {
+    let hand: TypingHand
+    var body: some View {
+        VStack(spacing: 2) {
+            ForEach(0..<3) { row in
+                HStack(spacing: 2) {
+                    ForEach(0..<10) { column in
+                        RoundedRectangle(cornerRadius: 1)
+                            .fill((column < 5) == (hand == .left) ? muted : keyRim)
+                            .frame(width: 5, height: 5)
+                    }
+                }.offset(x: CGFloat(row - 1) * 2)
+            }
+        }.padding(.horizontal, 2)
+    }
+}
+
 struct Preferences: View {
     @ObservedObject var m: LabModel
-    private func choice<Value: SettingOption>(_ title: String, _ detail: String, _ selection: Binding<Value>)
-        -> some View
-    {
-        row(title, detail) { choiceMenu(title, selection) }.frame(minHeight: 35)
+    private func choice<Value: SettingOption, Preview: View>(
+        _ title: String, _ selection: Binding<Value>, @ViewBuilder preview: () -> Preview
+    ) -> some View {
+        let hint = selection.wrappedValue.explanation
+        return HStack(spacing: 22) {
+            Text(title).font(.system(size: 14, weight: .medium)).fixedSize()
+            Spacer(minLength: 0)
+            preview().font(.system(size: 13)).foregroundStyle(muted)
+                .lineLimit(1).accessibilityHidden(true).settingsTarget("example-" + title)
+            choiceMenu(title, selection).accessibilityHint(hint)
+        }.frame(minHeight: 30).help(hint)
+    }
+    private func example(_ input: String, _ output: String, enabled: Bool) -> some View {
+        HStack(spacing: 8) {
+            if enabled {
+                Text(input)
+                Image(systemName: "arrow.right").font(.system(size: 10))
+                Text(output).foregroundStyle(ink)
+            }
+        }
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let hand = m.settings.typingHand
+        VStack(alignment: .leading, spacing: 9) {
             choice(
-                "Appearance", "",
-                Binding(get: { m.settings.appearance ?? .system }, set: { m.settings.appearance = $0 }))
+                "Appearance",
+                Binding(get: { m.settings.appearance ?? .system }, set: { m.settings.appearance = $0 })
+            ) {
+                Image(
+                    systemName: m.settings.appearance == .dark
+                        ? "moon.fill" : m.settings.appearance == .light ? "sun.max" : "circle.lefthalf.filled")
+            }
             Divider()
-            choice(
-                "Typing hand", "Use this side of the keyboard for one-handed typing.",
-                Binding(get: { m.settings.typingHand }, set: { m.settings.hand = $0 }))
+            choice("Typing hand", Binding(get: { hand }, set: { m.settings.hand = $0 })) {
+                HandDiagram(hand: hand)
+            }
             Divider()
-            choice(
-                "Corrections", m.settings.correction.explanation,
-                $m.settings.correction)
+            choice("Corrections", $m.settings.correction) {
+                example(
+                    Composer.keys(for: "hello", hand: hand), "hello",
+                    enabled: m.settings.correction != .disabled)
+            }
             Divider()
-            choice(
-                "Next words", m.settings.prediction.explanation,
-                $m.settings.prediction)
+            choice("Next words", $m.settings.prediction) {
+                HStack(spacing: 4) {
+                    if m.settings.prediction != .off {
+                        Text("thank").foregroundStyle(ink)
+                        Text("you")
+                    }
+                }
+            }
             Divider()
-            choice("Suggestion panel", m.settings.panels.explanation, $m.settings.panels)
+            choice("Suggestion panel", $m.settings.panels) {
+                HStack(spacing: 9) {
+                    if m.settings.panels == .manual {
+                        ShortcutKey(m.settings.useThumb ? hand.rawValue + " ⌘" : "⌥ ↓")
+                    } else {
+                        Text("would").foregroundStyle(ink).fontWeight(.medium)
+                        Text("world")
+                        if m.settings.panels == .full { Image(systemName: "ellipsis") }
+                    }
+                }
+            }
+        }
+        Text("Word corrections").font(.headline).padding(.top, 6)
+        VStack(alignment: .leading, spacing: 9) {
+            choice("Caps", $m.settings.caps) {
+                example("i", "I", enabled: m.settings.caps != .off)
+            }
             Divider()
-            toggle(
-                "Smart Caps",
-                m.settings.typingHand == .right
-                    ? "Capitalize “I” on its own. Prefer ? over Z after a word."
-                    : "Capitalize “I” when it stands alone.",
-                Binding(get: { m.settings.smartCaps == true }, set: { m.settings.smartCaps = $0 }))
-        }.padding(.vertical, 8)
-        Text("Learning").font(.headline)
+            choice("Punctuation", $m.settings.punctuation) {
+                if m.settings.punctuation == .strong {
+                    example("Are you sure.", "Are you sure?", enabled: true)
+                } else {
+                    example("dont", "don’t", enabled: m.settings.punctuation != .off)
+                }
+            }
+            Divider()
+            choice("Typos", $m.settings.typos) {
+                example("wrod", "word", enabled: m.settings.typos != .off)
+            }
+        }
+        Text("Learning").font(.headline).padding(.top, 6)
         LearningSettings(m: m)
-        Text("Shortcuts").font(.headline)
-        VStack(alignment: .leading, spacing: 14) {
+        Text("Shortcuts").font(.headline).padding(.top, 6)
+        VStack(alignment: .leading, spacing: 9) {
             toggle(
-                m.settings.typingHand.rawValue + " Command",
-                "Reveal choices, cycle or accept a gray next word.", $m.settings.useThumb)
+                "Cycle choices or accept next word", "Reveal choices, cycle or accept a gray next word.",
+                $m.settings.useThumb, keys: hand.rawValue + " ⌘")
             Divider()
             toggle(
-                m.settings.typingHand.rawValue + " Option",
-                "Tap for numbers and punctuation. Tap Shift for more symbols.",
-                Binding(get: { m.settings.symbolShortcut != false }, set: { m.settings.symbolShortcut = $0 }))
-            Divider()
-            toggle("Double Space", "Cycle the previous word for two seconds.", $m.settings.cycleSpace)
+                "Numbers and symbols", "Tap for numbers and punctuation. Tap Shift for more symbols.",
+                Binding(get: { m.settings.symbolShortcut != false }, set: { m.settings.symbolShortcut = $0 }),
+                keys: hand.rawValue + " ⌥")
             Divider()
             toggle(
-                m.settings.typingHand.rawValue + " Shift",
-                "Tap to change the first letter’s case. Tap after Space to undo.", $m.settings.undoShift)
-        }.padding(.vertical, 8)
+                "Cycle previous word", "Cycle the previous word for two seconds.", $m.settings.cycleSpace,
+                keys: "Space ×2")
+            Divider()
+            toggle(
+                "Capitalize or undo", "Tap to change the first letter’s case. Tap after Space to undo.",
+                $m.settings.undoShift, keys: hand.rawValue + " ⇧")
+        }.padding(.bottom, 8)
     }
 }
 @ViewBuilder func row<Control: View>(_ title: String, _ detail: String, @ViewBuilder action: () -> Control)
@@ -274,22 +355,58 @@ struct Preferences: View {
         action()
     }
 }
-func toggle(_ title: String, _ detail: String, _ binding: Binding<Bool>) -> some View {
-    row(title, detail) {
+func toggle(_ title: String, _ detail: String, _ binding: Binding<Bool>, keys: String? = nil) -> some View {
+    row(title, "") {
+        if let keys { ShortcutKey(keys).accessibilityHidden(true) }
         Toggle(title, isOn: binding).toggleStyle(.switch).labelsHidden().controlSize(.small)
-            .settingsTarget("switch-" + title)
-    }
+            .accessibilityLabel([title, keys].compactMap { $0 }.joined(separator: ", "))
+            .accessibilityHint(detail).settingsTarget("switch-" + title)
+    }.frame(minHeight: 30).help(detail)
 }
 struct DictionaryView: View {
     @ObservedObject var m: LabModel
     @FocusState private var focused: Bool
+    @State private var selection: TextSelection?
+
+    // Show the final word of the current phrase using this hand's actual mapping.
+    static func preview(_ text: String, at cursor: String.Index?) -> String? {
+        let line: Substring
+        if let cursor, cursor <= text.endIndex, let position = cursor.samePosition(in: text) {
+            let start =
+                text[..<position].lastIndex(where: \.isNewline).map { text.index(after: $0) } ?? text.startIndex
+            line = text[start...].prefix { !$0.isNewline }
+        } else {
+            line = text.split(whereSeparator: \.isNewline).last ?? ""
+        }
+        guard let word = line.split(whereSeparator: { !$0.isLetter }).last,
+            word.count <= 48, word.allSatisfy(\.isASCII)
+        else { return nil }
+        return String(word)
+    }
+    private var cursor: String.Index? {
+        if case .selection(let range) = selection?.indices { return range.lowerBound }
+        return nil
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            row("Personal words and phrases", "One per line. Use a phrase to prefer a word in context.") {
+            HStack(spacing: 10) {
+                Text("Words and phrases").font(.headline)
+                Text("One per line").caption()
+                Spacer()
                 Text("\(m.vocabulary.count.formatted()) / 20,000").font(.system(size: 12)).monospacedDigit()
                     .foregroundStyle(m.vocabulary.count > 20000 ? coral : muted)
             }
-            TextEditor(text: $m.vocabulary).font(.system(size: 14)).scrollContentBackground(.hidden)
+            TextEditor(text: $m.vocabulary, selection: $selection).font(.system(size: 14))
+                .scrollContentBackground(.hidden)
+                .overlay(alignment: .topLeading) {
+                    if m.vocabulary.isEmpty {
+                        Text("Zerkalo\nRed Ducks\nDeploy to Vercel").font(.system(size: 14))
+                            .foregroundStyle(muted).padding(.leading, 5).allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .accessibilityHint("One per line. Use a phrase to prefer its last word in context.")
+                .help("Use a phrase to prefer its last word in context.")
                 .focused($focused).accessibilityLabel("Personal words and phrases")
                 .frame(height: 150).padding(12)
                 .background(plate, in: RoundedRectangle(cornerRadius: 8))
@@ -300,12 +417,24 @@ struct DictionaryView: View {
                 .contentShape(Rectangle()).onTapGesture { focused = true }
                 .settingsTarget("dictionary-editor")
             HStack(spacing: 8) {
-                Text(m.dirty ? "Unsaved changes" : "Saved on this Mac").caption().help(
-                    "FoldPractice/writing.txt")
+                Label(
+                    m.dirty ? "Unsaved changes" : "Saved on this Mac",
+                    systemImage: m.dirty ? "pencil" : "lock"
+                ).caption().help("FoldPractice/writing.txt")
                 Spacer()
                 Button(m.dirty ? "Discard edits" : "Reload") { m.loadWords() }.buttonStyle(Action())
                 Button("Save changes") { m.saveWords() }.buttonStyle(Action(primary: true))
                     .disabled(!m.dirty || m.vocabulary.count > 20000).settingsTarget("dictionary-save")
+            }
+            if let word = Self.preview(m.vocabulary, at: cursor) {
+                Divider()
+                HStack(spacing: 12) {
+                    HandDiagram(hand: m.settings.typingHand).accessibilityHidden(true)
+                    KeySequence(
+                        keys: Composer.keys(for: word.lowercased(), hand: m.settings.typingHand), progress: 0)
+                    Image(systemName: "arrow.right").caption()
+                    Text(word).fontWeight(.medium).lineLimit(1)
+                }.help("Keys for the last word on this line").settingsTarget("dictionary-preview")
             }
         }.padding(.vertical, 8)
     }
@@ -315,7 +444,7 @@ struct LearningSettings: View {
     @State private var confirm = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 9) {
             toggle(
                 "Learn from Practice", "Learn from Guided tests and choices in Free typing.",
                 Binding(
@@ -334,18 +463,20 @@ struct LearningSettings: View {
                     : "Your patterns stay saved. Typing uses the base model.",
                 $m.settings.useLearnedCorrections)
             Divider()
-            row("Learned patterns", "See how a repeated slip can change suggestions across words.") {
+            row("Learned patterns", "") {
                 Button("Preview…") { m.previewProfile() }.buttonStyle(Action()).settingsTarget(
                     "profile-preview")
             }
-            if m.settings.practiceCounts?.isEmpty == false || m.settings.practiceProfiles?.isEmpty == false {
+            if m.settings.practiceCounts?.isEmpty == false || m.settings.practiceProfiles?.isEmpty == false
+                || m.settings.rules.contains(where: { $0.feedbackID != nil })
+            {
                 Divider()
-                row("Reset learning", "Clears both hands. Keeps your dictionary and History.") {
+                row("Reset learning", "") {
                     Button("Reset…") { confirm = true }.buttonStyle(Action()).settingsTarget("reset-open")
                 }
             }
-        }.padding(.vertical, 8)
-            .sheet(isPresented: $confirm) { ResetLearningDialog(m: m) }
+        }
+        .sheet(isPresented: $confirm) { ResetLearningDialog(m: m) }
     }
 }
 struct ResetLearningDialog: View {
@@ -357,8 +488,10 @@ struct ResetLearningDialog: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Reset learning for both hands?").font(.system(size: 16, weight: .semibold))
-            Text("This permanently deletes your learned patterns and word choice counts. You can’t undo it.")
-                .fixedSize(horizontal: false, vertical: true)
+            Text(
+                "This permanently deletes your learned patterns and word choice counts, including all app learning sessions. You can’t undo it."
+            )
+            .fixedSize(horizontal: false, vertical: true)
             Text(
                 "Your dictionary, saved History and keyboard settings stay intact. Past tests won’t train your profile again."
             ).caption().fixedSize(horizontal: false, vertical: true)
@@ -389,56 +522,187 @@ struct ResetLearningDialog: View {
 }
 struct Rules: View {
     @ObservedObject var m: LabModel
-    private func column(_ title: String) -> some View {
-        Text(title).padding(.horizontal, 10).frame(width: 165, alignment: .leading)
-    }
+    @State private var editing: AppRule?
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            row("Per-app settings", "") {
-                Button("Add app…") { m.addApp() }.buttonStyle(Action(primary: true)).settingsTarget("add-app")
-            }
-            HStack(spacing: 12) {
-                Text("Application").frame(maxWidth: .infinity, alignment: .leading)
-                column("Corrections")
-                column("Next words")
-            }.caption().padding(.top, 12)
-            Divider()
-            ForEach($m.settings.rules) { $rule in
-                HStack(spacing: 12) {
-                    Text(rule.name).font(.system(size: 14, weight: .medium)).lineLimit(1).truncationMode(
-                        .middle
-                    )
-                    .frame(maxWidth: .infinity, alignment: .leading).help(rule.id)
-                    Button {
-                        let id = rule.id
-                        m.settings.rules.removeAll { $0.id == id }
-                    } label: {
-                        Image(systemName: "minus.circle").frame(width: 28, height: 28)
-                    }
-                    .buttonStyle(QuietButton()).help("Remove rule").accessibilityLabel(
-                        "Remove rule for " + rule.name)
-                    choiceMenu(rule.name + " corrections", $rule.correction)
-                    choiceMenu(
-                        rule.name + " next words",
-                        rule.correction == .disabled ? Binding<Prediction>.constant(.off) : $rule.prediction
-                    )
-                    .disabled(rule.correction == .disabled)
-                }
-                Divider()
-            }
-            HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
                 Button {
                     m.page = .typing
                 } label: {
                     HStack(spacing: 6) {
-                        Text(m.settings.rules.isEmpty ? "All apps" : "All other apps").font(
-                            .system(size: 14, weight: .medium))
+                        Text("Typing defaults")
                         Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                }.buttonStyle(QuietButton()).help("Edit typing defaults")
-                column(m.settings.correction.rawValue)
-                column(m.settings.correction == .disabled ? "Off" : m.settings.prediction.rawValue)
-            }.foregroundStyle(muted)
+                    }.padding(.horizontal, 4)
+                }.buttonStyle(QuietButton())
+                Spacer()
+                Button("Add app…") { m.addApp() }.buttonStyle(Action(primary: true)).settingsTarget("add-app")
+            }
+            if m.settings.rules.isEmpty {
+                Text("All apps use your typing defaults.").caption().frame(maxWidth: .infinity).padding(
+                    .vertical, 48)
+            } else {
+                HStack(spacing: 16) {
+                    Text("Application").frame(maxWidth: .infinity, alignment: .leading)
+                    Text("Learn for 24h").frame(width: 110)
+                    Text("Sessions").frame(width: 132, alignment: .trailing).padding(.trailing, 3)
+                }.caption().padding(.top, 10)
+                VStack(spacing: 0) {
+                    ForEach($m.settings.rules) { $rule in
+                        Divider()
+                        HStack(spacing: 16) {
+                            Button {
+                                editing = rule
+                            } label: {
+                                HStack(spacing: 10) {
+                                    AppIcon(bundleID: rule.id, size: 32)
+                                    Text(rule.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(
+                                        ink
+                                    )
+                                    .lineLimit(1).truncationMode(.middle)
+                                    Spacer(minLength: 6)
+                                    Text(
+                                        rule.correction == .disabled
+                                            ? "Off" : rule.overrides == TypingOverrides() ? "Default" : "Custom"
+                                    ).caption().fixedSize()
+                                    Image(systemName: "chevron.right").font(
+                                        .system(size: 10, weight: .semibold))
+                                }.padding(.horizontal, 4).contentShape(Rectangle())
+                            }.buttonStyle(QuietButton()).help("Edit " + rule.name + " settings")
+                                .accessibilityLabel("Edit " + rule.name + " settings").settingsTarget(
+                                    "edit-" + rule.id)
+                            AppFeedbackControls(rule: $rule, model: m)
+                        }.frame(height: 56)
+                    }
+                    Divider()
+                }
+            }
         }.padding(.vertical, 8)
+            .sheet(item: $editing) { app in
+                RuleEditor(
+                    m: m,
+                    rule: Binding(
+                        get: { m.settings.rules.first(where: { $0.id == app.id }) ?? app },
+                        set: { updated in
+                            if let index = m.settings.rules.firstIndex(where: { $0.id == app.id }) {
+                                m.settings.rules[index] = updated
+                            }
+                        }))
+            }
+    }
+}
+
+struct RuleEditor: View {
+    @ObservedObject var m: LabModel
+    @Binding var rule: AppRule
+    @Environment(\.dismiss) private var dismiss
+    @State private var removing = false
+    private var local: TypingOverrides { rule.overrides ?? TypingOverrides() }
+    private func binding<T>(_ path: WritableKeyPath<TypingOverrides, T?>) -> Binding<T?> {
+        Binding(
+            get: { local[keyPath: path] },
+            set: { value in
+                var updated = local
+                updated[keyPath: path] = value
+                rule.overrides = updated
+            })
+    }
+    private func field<T: Hashable>(
+        _ name: String, _ path: WritableKeyPath<TypingOverrides, T?>, default fallback: T, choices: [T],
+        label: @escaping (T) -> String
+    ) -> some View {
+        let value = binding(path)
+        let inherited = "Default · " + label(fallback)
+        let custom = value.wrappedValue != nil
+        let shown = label(value.wrappedValue ?? fallback)
+        return HStack {
+            Text(name)
+            Spacer()
+            if custom {
+                Button {
+                    value.wrappedValue = nil
+                } label: {
+                    Image(systemName: "arrow.uturn.backward").frame(width: 24, height: 24)
+                }.buttonStyle(QuietButton()).help("Restore " + label(fallback))
+                    .accessibilityLabel("Restore default for " + name)
+                    .settingsTarget("restore-" + name)
+            }
+            Menu {
+                Picker(name, selection: value) {
+                    Text(inherited).tag(Optional<T>.none)
+                    Divider()
+                    ForEach(choices, id: \.self) { option in Text(label(option)).tag(Optional(option)) }
+                }.pickerStyle(.inline)
+            } label: {
+                FieldLabel(value: shown, width: 165, inherited: !custom)
+            }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+            .accessibilityLabel(name).accessibilityValue(custom ? shown : inherited)
+            .help(custom ? "App setting" : "Uses your Typing default")
+            .settingsTarget("override-" + name)
+        }
+    }
+    private func option<T: SettingOption>(
+        _ name: String, _ path: WritableKeyPath<TypingOverrides, T?>, _ fallback: T
+    ) -> some View {
+        field(name, path, default: fallback, choices: Array(T.allCases), label: { $0.rawValue })
+    }
+    private func flag(_ name: String, _ path: WritableKeyPath<TypingOverrides, Bool?>, _ fallback: Bool)
+        -> some View
+    {
+        field(name, path, default: fallback, choices: [true, false], label: { $0 ? "On" : "Off" })
+    }
+    private func remove() {
+        let id = rule.id
+        dismiss()
+        m.settings.rules.removeAll { $0.id == id }
+    }
+    var body: some View {
+        let defaults = m.settings
+        let hand = (local.hand ?? defaults.typingHand).rawValue
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                AppIcon(bundleID: rule.id, size: 36)
+                Text(rule.name).font(.system(size: 16, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                Spacer()
+                Button("Use defaults") { rule.overrides = TypingOverrides() }
+                    .buttonStyle(QuietButton()).disabled(local == TypingOverrides()).settingsTarget(
+                        "rule-defaults")
+            }
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 9) {
+                    option("Corrections", \.correction, defaults.correction)
+                    Group {
+                        option("Next words", \.prediction, defaults.prediction)
+                        option("Suggestion panel", \.panels, defaults.panels)
+                        option("Typing hand", \.hand, defaults.typingHand)
+                        option("Caps", \.capsLevel, defaults.caps)
+                        option("Punctuation", \.punctuationLevel, defaults.punctuation)
+                        option("Typos", \.typoLevel, defaults.typos)
+                        flag("Learned assistance", \.learnedAssistance, defaults.useLearnedCorrections)
+                        Divider().padding(.vertical, 3)
+                        Text("Shortcuts").caption()
+                        flag(hand + " Command", \.useThumb, defaults.useThumb)
+                        flag(hand + " Option", \.symbolShortcut, defaults.symbolShortcut != false)
+                        flag(hand + " Shift", \.undoShift, defaults.undoShift)
+                        flag("Double Space", \.cycleSpace, defaults.cycleSpace)
+                    }.disabled(rule.correction == .disabled).opacity(rule.correction == .disabled ? 0.45 : 1)
+                }.padding(.vertical, 2).padding(.trailing, 3)
+            }.frame(height: 414)
+            Divider()
+            HStack {
+                Button("Remove app…") { removing = true }.buttonStyle(QuietButton())
+                Spacer()
+                Button("Done") { dismiss() }.buttonStyle(Action(primary: true)).keyboardShortcut(.defaultAction)
+                    .settingsTarget("rule-done")
+            }
+        }.font(.system(size: 13, weight: .medium)).foregroundStyle(ink).padding(20).frame(width: 460)
+            .background(canvas)
+            .alert("Remove " + rule.name + "?", isPresented: $removing) {
+                Button("Remove app", role: .destructive) { remove() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This deletes this app’s learning sessions and restores your typing defaults.")
+            }
     }
 }

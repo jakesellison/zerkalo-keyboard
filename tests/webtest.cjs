@@ -54,7 +54,7 @@ const { chromium } = require('playwright'),
       await click('#store');
       assert.ok(tab.url().endsWith('#mac'));
       assert.match(await tab.innerText('#store'), /Download for Mac/);
-      assert.equal(await tab.getAttribute('#mac a[download]', 'href'), '/downloads/Zerkalo-0.27.0-arm64-notarized.zip');
+      assert.equal(await tab.getAttribute('#mac a[download]', 'href'), '/downloads/Zerkalo-0.28.25-arm64-notarized.zip');
       assert.equal(await tab.getAttribute('#mac a[download]', 'aria-describedby'), 'requirements');
       assert.match(await tab.innerText('#requirements'), /Apple silicon · macOS 26 or later/);
       assert.equal((await tab.innerText('#mac .primary')).trim(), 'Download for Mac');
@@ -198,7 +198,12 @@ const { chromium } = require('playwright'),
         assert.equal(await tab.getAttribute('aside a', 'href'), '/' + name + '?product=voice');
         const body = await tab.innerText('main');
         if (name === 'privacy') {
-          assert.match(body, /We don’t collect or store what you type/);
+          assert.match(body, /doesn’t receive your keystrokes/);
+          assert.match(body, /Learn for 24h/);
+          assert.match(body, /30 days/);
+          assert.match(body, /Record keys/);
+          assert.match(body, /including text you erase/);
+          assert.doesNotMatch(body, /learns only in Practice/);
           assert.match(body, /individual practice keystrokes/);
           assert.match(body, /Open folder/);
           assert.match(body, /Cloudflare/);
@@ -209,7 +214,7 @@ const { chromium } = require('playwright'),
           assert.ok(await tab.isVisible('#install'));
           await click('.checksum summary');
           assert.match(await tab.innerText('.checksum'), /Apple notarized both/);
-          assert.equal(await tab.innerText('.checksum code:last-child'), '347de6d0419bbfa94cc0c60528dafaa35ef8b29c57336958d835a4dca27c288a');
+          assert.equal(await tab.innerText('.checksum code:last-child'), 'f7e2849b8984a005dffbcc9db8b080f50ee97cef31c82cf152f81d7b45ec34c7');
           assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
           await click('.checksum summary');
         }

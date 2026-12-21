@@ -4,11 +4,11 @@ import UniformTypeIdentifiers
 import Carbon
 
 enum Page: String, CaseIterable {
-    case typing = "Typing", words = "Dictionary", rules = "App rules"
+    case typing = "Typing", words = "Dictionary", rules = "App rules", sessions = "Learning sessions"
     case practice = "Practice", results = "Results", archive = "History"
     case exercises = "Exercises"
     static let labPages: [Page] = [.practice, .results, .archive]
-    static let keyboardPages: [Page] = [.typing, .words, .rules]
+    static let keyboardPages: [Page] = [.typing, .words, .rules, .sessions]
     var symbol: String {
         switch self {
         case .practice: return "keyboard"
@@ -17,6 +17,7 @@ enum Page: String, CaseIterable {
         case .typing: return "slider.horizontal.3"
         case .words: return "book.closed"
         case .rules: return "square.grid.2x2"
+        case .sessions: return "waveform.path.ecg"
         case .archive: return "clock.arrow.circlepath"
         }
     }
@@ -47,6 +48,11 @@ final class LabModel: ObservableObject {
         guard let next = future.popLast() else { return }
         past.append(page); navigating = true; page = next; navigating = false
     }
+    @Published var sessionApp: String?
+    func showSessions(for id: String) {
+        sessionApp = id
+        page = .sessions
+    }
     private let testing: Bool
     @Published var keyboard = KeyboardSetup.missing
     @Published var keyboardChoices = [KeyboardChoice]()
@@ -54,6 +60,13 @@ final class LabModel: ObservableObject {
     @Published var welcome: WelcomeLesson?
     @Published var settings = Settings() {
         didSet {
+            if settings.rules != oldValue.rules || settings.correction != oldValue.correction
+                || settings.prediction != oldValue.prediction
+            {
+                var resolved = settings
+                resolved.syncRules()
+                if resolved.rules != settings.rules { settings.rules = resolved.rules }
+            }
             if settings.typingHand != oldValue.typingHand { preparePassage() }
             if started && !done && (!settings.learn || settings.typingHand != oldValue.typingHand) {
                 if !exercise.isEmpty { canTrainTest = false }
@@ -68,11 +81,13 @@ final class LabModel: ObservableObject {
     var dirty: Bool { vocabulary != savedWords }
     @Published var searching = false
     func openSearch() { pause(); searching = true }
+    @Published var recording: FreeRecording?
+    @Published var lastRecording: URL?
     @Published var running = false
     @Published var composer = Composer()
     @Published var entry = WordEntry()
     var canAddWord: Bool {
-        exercise.isEmpty && running && pad == nil && composer.canAddWord && composer.liveChoices != nil
+        running && pad == nil && composer.canAddWord && composer.liveChoices != nil
             && composer.presentation != .hidden
     }
     func entryEvent(_ event: NSEvent) -> Bool {
@@ -82,25 +97,33 @@ final class LabModel: ObservableObject {
         guard let action = entry.handle(event, hand: settings.typingHand, canFocus: canAddWord) else {
             return false
         }
+        let priorPosition = position
         applyEntry(action)
+        recording?.choice(self, key: "Dictionary", source: "panel", before: priorPosition)
         return action != .pass
     }
     private func applyEntry(_ action: WordEntry.Action) {
         forecast.clear(); prediction = ""
         switch action {
-        case .cancel, .pass: entry = WordEntry()
-        case .redraw: break
+        case .cancel, .pass:
+            entry = WordEntry()
+            scheduleFinish()
+        case .redraw:
+            cancelFinish()
+            entry.offerContext(composer.prefix)
         case .save:
             guard !dirty else { entry.error = "Save your Dictionary edits first."; return }
             do {
                 #if LAB_TEST
-                    let text = try PersonalWords.add(entry.word, to: testDictionary)
+                    let text = try PersonalWords.add(
+                        entry.word, context: entry.savedContext, to: testDictionary)
                 #else
-                    let text = try PersonalWords.add(entry.word, to: composer.engine.vocabulary)
+                    let text = try PersonalWords.add(
+                        entry.word, context: entry.savedContext, to: composer.engine.vocabulary)
                 #endif
                 savedWords = text; vocabulary = text
                 composer.engine.applyVocabulary(text)
-                composer.choosePersonalWord(entry.word)
+                composer.choosePersonalWord(entry.word, preservingPracticeInput: true)
                 entry = WordEntry()
                 skipWord = true
                 commit("Add word")
@@ -471,21 +494,49 @@ final class LabModel: ObservableObject {
             if !steps.isEmpty { skipWord = true }
         }
         settings.practiceCounts = nil
+        for index in settings.rules.indices where settings.rules[index].learningSession != nil {
+            settings.rules[index].setLearning(false)
+        }
         eligibleTrials.removeAll()
         contributions.removeAll()
         guard !testing else { return }
         do {
             try settings.save()
+            for id in settings.rules.compactMap(\.feedbackID) {
+                try ChoiceStore.shared.change(id) { data, _ in data.sessions.removeAll() }
+            }
             let legacy = Settings.file.deletingLastPathComponent().appending(path: "key-counts.json")
             if FileManager.default.fileExists(atPath: legacy.path) {
                 try FileManager.default.removeItem(at: legacy)
             }
         } catch { issue = error.localizedDescription }
     }
-    func saveSettings() {
+    func editSession(_ id: UUID, session: UUID, change: (inout ChoiceData, Int) -> Void) throws {
+        // Revoke an active session before deleting it. Coordinated writers
+        // re-read its token before adding any further evidence.
+        guard !testing, !settingsUnavailable,
+            let index = settings.rules.firstIndex(where: { $0.feedbackID == id })
+        else { throw CocoaError(.fileWriteNoPermission) }
+        if settings.rules[index].learningSession == session {
+            settings.rules[index].setLearning(false)
+            try settings.save()
+        }
+        try ChoiceStore.shared.change(id) { data, _ in
+            if let i = data.sessions.firstIndex(where: { $0.id == session }) {
+                change(&data, i)
+            }
+        }
+    }
+    func saveSettings(previous: Settings? = nil) {
         (settings.appearance ?? .system).apply()
         guard !testing, !settingsUnavailable else { return }
-        do { try settings.save() } catch {
+        do {
+            try settings.save()
+            for id in previous?.rules.compactMap(\.feedbackID) ?? []
+            where !settings.rules.contains(where: { $0.feedbackID == id }) {
+                try ChoiceStore.shared.change(id) { _, _ in }
+            }
+        } catch {
             if (try? Settings.read()) == nil { readSettings() } else { issue = error.localizedDescription }
         }
     }
@@ -523,10 +574,10 @@ final class LabModel: ObservableObject {
             return
         }
         if settings.rules.contains(where: { $0.id == id }) { issue = "This app already has a rule."; return }
-        settings.rules.append(
-            AppRule(
-                id: id, name: url.deletingPathExtension().lastPathComponent, correction: settings.correction,
-                prediction: settings.prediction))
+        settings.addRule(
+            id: id,
+            name: Bundle(url: url)?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+                ?? url.deletingPathExtension().lastPathComponent)
     }
     var canGoBack: Bool { !past.isEmpty || savedDetail != nil }
     func export() {
@@ -594,6 +645,7 @@ final class LabModel: ObservableObject {
         }
     }
     func pause() {
+        stopRecording()
         entry = WordEntry()
         pad = nil
         cancelFinish()
@@ -672,14 +724,8 @@ final class LabModel: ObservableObject {
     func predict() {
         forecast.clear(); prediction = ""
         guard running, composer.oneHand, composer.raw.isEmpty, !composer.prefix.isEmpty else { return }
-        forecast.begin(composer.prefix, mode: settings.prediction) { [weak self] in
-            guard let self, self.running else { return }
-            if self.composer.raw.isEmpty {
-                self.prediction = self.forecast.heads.first ?? ""
-            } else {
-                self.composer.consider(self.forecast.heads, late: true)
-            }
-        }
+        composer.engine.usePractice(composer.settings.activeProfile)
+        forecast.begin(composer.prefix, mode: settings.prediction)
         prediction = forecast.heads.first ?? ""
     }
     func trace(_ key: String, _ c: Composer) -> Stroke {
@@ -689,7 +735,7 @@ final class LabModel: ObservableObject {
             suggestion: fixedText + c.final,
             alternatives: c.readings.dropFirst(2).map(c.formatted),
             forecastHeads: guided ? forecast.heads : nil,
-            modelAdditions: guided ? forecast.modelHeads : nil, confidence: c.level, reason: c.reason)
+            modelAdditions: nil, confidence: c.level, reason: c.reason)
     }
     private func record(_ key: String, source: String) {
         guard !exercise.isEmpty, running, page == .practice, inputs.count < 128000 else { return }
@@ -724,9 +770,14 @@ final class LabModel: ObservableObject {
     }
     func press(_ key: String, source: String = "keyboard", capital: Bool = false) {
         guard running, page == .practice, !done, !IsSecureEventInputEnabled() else { return }
-        if entry.active {
+        let priorPosition = position
+        defer {
+            recording?.choice(
+                self, key: capital ? "Shift + " + key : key, source: source, before: priorPosition)
+        }
+        if entry.active && !(entry.phase == .cycling && key == "⌘") {
             if key == "Esc" { applyEntry(.cancel); return }
-            if key == "⌘" || key == "Return" {
+            if key == "⌘" || key == "Return" || (key == "Space" && entry.phase != .editing) {
                 let action = entry.activate()
                 applyEntry(action)
                 return
@@ -808,10 +859,12 @@ final class LabModel: ObservableObject {
                 composer.choice = composer.readings.dropFirst(2).firstIndex(of: word)
                 commit(key)
             } else {
-                if (composer.presentation == .hidden && composer.suggestions != nil)
-                    || (exercise.isEmpty && composer.canAddWord && composer.liveChoices == nil)
+                if composer.presentation == .hidden || (composer.canAddWord && composer.liveChoices == nil)
                 {
                     composer.revealed = true
+                } else if canAddWord && entry.focusAfterLast(composer.liveChoices) {
+                    applyEntry(.redraw)
+                    return
                 } else {
                     composer.cycle()
                 }
@@ -842,6 +895,10 @@ final class LabModel: ObservableObject {
         if capital {
             composer.appendCapital(key)
         } else {
+            if composer.raw.isEmpty && settings.caps != .off && exercise.isEmpty {
+                let previous = currentTrials.last.map { $0.chosen + " " } ?? ""
+                composer.sentenceInitial = Composer.sentenceStart(before: previous + fixedText, complete: true)
+            }
             composer.append(key)
         }
         if forecast.context == composer.prefix { composer.consider(forecast.heads) }
@@ -850,11 +907,14 @@ final class LabModel: ObservableObject {
     }
     func pick(_ index: Int) {
         guard !IsSecureEventInputEnabled() else { return }
+        let priorPosition = position
+        defer { recording?.choice(self, key: "Pick \(index)", source: "panel", before: priorPosition) }
         if index == WordEntry.add && canAddWord {
             let action = entry.activate()
             applyEntry(action)
             return
         }
+        if index == WordEntry.context { entry.includeExample.toggle(); return }
         if index == WordEntry.cancel { entry = WordEntry(); return }
         entry = WordEntry()
         guard running, !composer.raw.isEmpty, composer.readings.indices.contains(index), index >= 2 else {
@@ -868,6 +928,7 @@ final class LabModel: ObservableObject {
     }
     private func commit(_ key: String) {
         cancelFinish()
+        if exercise.isEmpty && key == "Space" && !composer.raw.isEmpty { composer.prepareWordCommit() }
         let c = composer
         history.append((c, parts))
         var event = trace(key, c)
@@ -923,17 +984,19 @@ final class LabModel: ObservableObject {
             steps = trial.steps + [trace(key, composer)]
             return
         }
-        // Reopen exactly what the reader saw, including literal and cycled words.
-        if let choice = composer.readings.dropFirst(2).firstIndex(where: {
-            composer.formatted($0) == trial.chosen
-        }) {
-            composer.choice = choice
-        } else {
-            composer.readings.append(trial.chosen)
-            composer.choice = composer.readings.count - 1
+        // Preserve the difference between an automatic fallback and an
+        // explicit literal choice. Escape can produce the same output.
+        if composer.final != trial.chosen || trial.steps.last?.key == "Esc" {
+            if let choice = composer.readings.dropFirst(2).firstIndex(where: {
+                composer.formatted($0) == trial.chosen
+            }) {
+                composer.choice = choice
+            } else {
+                composer.readings.append(trial.chosen)
+                composer.choice = composer.readings.count - 1
+            }
         }
-        composer.editBase = trial.chosen
-        composer.editingInitial = true
+        composer.reopenChoices()
         steps = trial.steps + [trace(key, composer)]
     }
     private func cyclePrevious() {

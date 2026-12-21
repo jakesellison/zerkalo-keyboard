@@ -9,6 +9,7 @@ final class PracticeWindow: NSWindow {
     var pending: UInt16?
     var padShortcut = PadShortcut()
     override func sendEvent(_ event: NSEvent) {
+        if lab?.recording != nil && IsSecureEventInputEnabled() { lab?.stopRecording() }
         if event.type == .keyDown, event.keyCode == 51, let lab, lab.done, lab.page == .practice,
             isKeyWindow, attachedSheet == nil, !event.isARepeat, !IsSecureEventInputEnabled(),
             event.modifierFlags.intersection([.command, .shift, .control, .option]).isEmpty
@@ -24,6 +25,7 @@ final class PracticeWindow: NSWindow {
         guard let lab, lab.running, lab.page == .practice, isKeyWindow, attachedSheet == nil,
             !IsSecureEventInputEnabled()
         else { pending = nil; padShortcut = PadShortcut(); super.sendEvent(event); return }
+        if lab.exercise.isEmpty { lab.recording?.physical(event) }
         let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
         if (event.type == .keyDown || event.type == .flagsChanged), lab.entryEvent(event) {
             pending = nil; padShortcut = PadShortcut(); return
@@ -130,6 +132,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     self, selector: #selector(inputSourceChanged(_:)),
                     name: Notification.Name(name as String), object: nil, suspensionBehavior: .coalesce)
             }
+            func pruneChoices() {
+                ChoiceStore.work.async {
+                    if let s = try? Settings.read() { ChoiceStore.shared.maintain(s) }
+                }
+            }
+            pruneChoices()
+            Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { _ in pruneChoices() }
             item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
             let glyph = NSImage(named: "ZerkaloTemplate")
             glyph?.isTemplate = true; glyph?.size = NSSize(width: 18, height: 18)
@@ -193,6 +202,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         lab.updateSource(); if !lab.dirty { lab.loadWords() }
     }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        lab.stopRecording()
         guard lab.dirty else { return .terminateNow }
         let alert = NSAlert()
         alert.messageText = "Save dictionary changes?"
@@ -206,6 +216,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 }
 #if EVALUATE
+    if CommandLine.arguments.contains("--regress-sentences") {
+        Task { @MainActor in
+            do { try await evaluateSentences(); exit(0) } catch {
+                print("Could not replay sentence reviews:", error.localizedDescription); exit(2)
+            }
+        }
+        dispatchMain()
+    }
     try evaluatePractice()
 #else
     let app = NSApplication.shared

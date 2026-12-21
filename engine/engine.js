@@ -285,6 +285,8 @@ function makeDecoder(words, leftHand = false, contextModel = null) {
   // Version 1 IDs refer to words.txt. Bump the namespace if its order changes.
   // Zero is a word at the start of a fresh context, never an unknown word.
   let readingVotes = new Map();
+  const common = [...frequency.keys()].slice(0, 10000);
+  const learnedNext = new Map();
   function readingID(prefix, word) {
     const prior = prefix.trim().toLowerCase().split(/\s+/).at(-1);
     const previous = prior ? rank(prior) : 0;
@@ -656,6 +658,15 @@ function makeDecoder(words, leftHand = false, contextModel = null) {
   function setPractice(weights, skips, repeats = false, votes = {}) {
     readingVotes = new Map(Object.entries(votes).filter(([id, n]) =>
       /^v1\.\d{1,5}\.\d{1,5}$/.test(id) && Number.isSafeInteger(n) && n >= 3));
+    learnedNext.clear();
+    for (const [id, count] of readingVotes) {
+      const [, prev, chosen] = id.split('.');
+      const prior = common[Number(prev) - 1], word = common[Number(chosen) - 1];
+      if (!prior || !word) continue;
+      const best = learnedNext.get(prior);
+      if (!best || count > best.count) learnedNext.set(prior, { word, count });
+      else if (count === best.count) best.word = '';
+    }
     missedRepeats = repeats;
     substitutions = new Map();
     for (const [token, weight] of Object.entries(weights)) {
@@ -742,13 +753,22 @@ function makeDecoder(words, leftHand = false, contextModel = null) {
     if (existing <= 10000 && existing < 8 * first) return null;
     return best;
   }
-  // Only restore an omitted apostrophe for unambiguous negative contractions.
-  // Keep real words such as "cant" and "wont" intact.
+  // Keep cant, wont, its, lets, were, well and other real words intact.
   const negatives = new Set([
     'doesnt', 'didnt', 'dont', 'isnt', 'arent', 'wasnt', 'werent', 'havent',
     'hasnt', 'hadnt', 'shouldnt', 'couldnt', 'wouldnt', 'mustnt', 'neednt',
   ]);
-  function decode(raw, prefix, normal, oneHand, mac = false, previous = '', learnRepairs = true) {
+  const contractions = new Map();
+  for (const spelling of [
+    ...Array.from(negatives, w => w.slice(0, -1) + "'t"),
+    "you're", "you've", "you'll", "you'd", "we've", "they're", "they've", "they'll", "they'd",
+    "she's", "he's", "what's", "who's", "where's", "that's", "there's", "here's", "how's",
+    "should've", "would've", "could've", "might've", "must've", "I've",
+  ]) {
+    const plain = spelling.replace("'", '').toLowerCase();
+    contractions.set(signature(plain), { plain, spelling });
+  }
+  function decode(raw, prefix, normal, oneHand, mac = false, previous = '', learnRepairs = true, apostrophes = true) {
     const result = readings(raw, prefix, normal, oneHand, mac);
     if (!mac || normal || raw.length < 2 || /[A-Z]/.test(raw.slice(1))) return result;
     const key = raw.toLowerCase(),
@@ -848,10 +868,16 @@ function makeDecoder(words, leftHand = false, contextModel = null) {
       const extra = practiceOptions(key).map(format);
       if (extra.length) options = [...new Set([word, ...extra, ...options])];
     }
-    const plain = word.toLowerCase();
-    if (negatives.has(plain) && signature(plain) === key) {
-      const contraction = word.slice(0, -1) + "'" + word.slice(-1);
-      return [contraction, contraction, ...new Set([contraction, ...options])];
+    const candidate = apostrophes && contractions.get(key);
+    if (candidate && !learned.has(key)) {
+      const { plain, spelling } = candidate;
+      // A different exact reading (e.g. "eve" vs "I've") keeps its rank.
+      const won = word.toLowerCase() === plain;
+      const unopposed = word === raw && (index.get(key) || []).every(w => w === plain);
+      const contraction = format(spelling);
+      if (won || unopposed)
+        return [contraction, contraction, ...new Set([contraction, format(plain), ...options, raw])];
+      if (options.includes(format(plain))) options = options.map(w => w === format(plain) ? contraction : w);
     }
     return [shown, word, ...options];
   }
@@ -904,16 +930,75 @@ function makeDecoder(words, leftHand = false, contextModel = null) {
       if (n >= Math.min(2, before.length))
         ranked.set(after, Math.max(ranked.get(after) || 0, n * 10 + (personal ? 2 : 0)));
     }
+    // Only a unique repeated choice can supplement next-word predictions.
+    // Specific phrases and explicit user examples keep priority.
+    const personal = learnedNext.get(before.at(-1))?.word;
+    if (personal && !ranked.has(personal)) ranked.set(personal, 11);
     return [...ranked]
       .sort((a, b) => b[1] - a[1])
       .slice(0, 12)
       .map((x) => x[0]);
   }
+  // Two different letters can share a physical key (e.g. G and H).
+  // Rescue one displaced half of the pair only when no regular reading
+  // survives and one very common spelling dominates all one-key neighbors.
+  function restoredPair(key) {
+    if (key.length < 6 || key.length > 20 || !keyPattern.test(key) || !/^[a-z]+$/.test(key) ||
+        index.has(key) || stems.has(key) || learned.has(key) || personalCompletions.has(key)) return '';
+    let best = '', other = Infinity;
+    for (let i = 0; i < key.length; i++) {
+      for (const c of positions.keys()) {
+        if (c === key[i]) continue;
+        const fixed = key.slice(0, i) + c + key.slice(i + 1);
+        if (learned.has(fixed)) return '';
+        for (const word of index.get(fixed) || []) {
+          const repeats = i > 0 && (c === key[i - 1] || c === key[i + 1]);
+          if (repeats && rank(word) <= 2000 && rank(word) < rank(best)) {
+            other = Math.min(other, rank(best));
+            best = word;
+          } else {
+            other = Math.min(other, rank(word));
+          }
+        }
+      }
+    }
+    return best && other > Math.max(10000, 20 * rank(best)) ? best : '';
+  }
+  function transposedReading(word, choices) {
+    if (word.length < 6 || !keyPattern.test(word) || index.has(word) || learned.has(word)) return '';
+    const swaps = new Set();
+    for (let i = 1; i < word.length; i++) {
+      if (word[i - 1] === word[i]) continue;
+      const key = word.slice(0, i - 1) + word[i] + word[i - 1] + word.slice(i + 1);
+      for (const value of index.get(key) || []) {
+        if (rank(value) <= 10000) swaps.add(value);
+      }
+    }
+    return swaps.size === 1 && swaps.has(choices[0]) ? choices[0] : '';
+  }
   return {
+    // Offline replay builds can supply a separate experiment module.
+    ...(typeof legacyReview === 'function' ? legacyReview({learned, signature, rank, inContext, index, positions, distance, preferredReading, collisionChoice, phrases, leftHand, fixes, keyPattern, frequency, negatives, restoredPair}) : {}),
+    transposedReading,
+    restoredPair,
     decode,
     dictionaryRecovery,
     setPractice,
     voteID,
+    // Reconsider hand detection only for a rare spelling that maps
+    // exactly to a much more frequent short word. Ranks start at one.
+    shortOpening(raw) {
+      const key = raw.toLowerCase();
+      if (key.length < 2 || key.length > 3 || !keyPattern.test(key) ||
+          rank(key) <= 4000 || saved(key) || /[A-Z]/.test(raw.slice(1))) return false;
+      const first = index.get(key)?.[0];
+      return !!first && rank(first) <= 200 && rank(first) * 40 < rank(key);
+    },
+    commonAlternatives(raw) {
+      if (learned.has(raw) || raw.length < 3) return [];
+      const words = (index.get(raw) || []).filter(w => rank(w) <= 10000);
+      return words.length >= 2 ? words.slice(0, 4) : [];
+    },
     nearby,
     continuations,
     confidence,

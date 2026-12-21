@@ -19,16 +19,16 @@ For a Store edition limited to typing within Zerkalo, omit the helper, setup and
 
 ## Direct preview
 
-Version 0.27.0 (app build 36, keyboard build 57) is a direct download. Red Ducks Studio signed the app and nested keyboard with Developer ID. Both have stapled Apple notarization tickets and passed Gatekeeper assessment after extraction.
+Version 0.28.25 (app build 62, keyboard build 81) is the public beta for direct download. Both components have Developer ID signatures, stapled Apple notarization tickets and passed Gatekeeper after extraction.
 
-The public file is [Zerkalo-0.27.0-arm64-notarized.zip](https://zerkalo.ai/downloads/Zerkalo-0.27.0-arm64-notarized.zip). SHA-256 is `347de6d0419bbfa94cc0c60528dafaa35ef8b29c57336958d835a4dca27c288a`. The ZIP contains only Zerkalo.app. Both signatures, the version and the keyboard install test passed before deployment. The downloaded file matched the original archive.
+The public file is [Zerkalo-0.28.25-arm64-notarized.zip](https://zerkalo.ai/downloads/Zerkalo-0.28.25-arm64-notarized.zip). SHA-256 is `f7e2849b8984a005dffbcc9db8b080f50ee97cef31c82cf152f81d7b45ec34c7`. The ZIP contains Zerkalo.app with its keyboard inside.
 
-The Worker serves both 0.26.0 and 0.27.0 from the staging folder `build/cloud-0.27.0/notarized/downloads/`. For site-only updates, retain the existing assets with `keep_assets: true` in the Workers API metadata or upload the same asset manifest alongside the new code. Never upload the build directory or Xcode export folder. Verify the live ZIP against the checksum and verify both app signatures after deployment. Give any replacement build a new versioned URL.
+The Worker serves 0.26.0, 0.27.0 and 0.28.25 from `build/cloud-0.28.25/notarized/downloads/`. For site-only updates, retain existing assets with `keep_assets: true` in the Workers API metadata or upload the same asset manifest alongside the new code. Never upload the build directory or Xcode export folder. Verify the live ZIP against the checksum and both signatures after deployment. Give any replacement build a new versioned URL.
 
-The current source tag is `v0.27.0`. The previous `v0.26.0` tag preserves the layout used to build the earlier preview. At that tag the decoder and data live in `build/` and the app script is `build-lab.sh`. On the main branch these moved to `engine/` and `build-app.sh`. Formatting changes affect byte comparisons. To check the notarized ZIP, run the following in a clone with tags and give the downloaded file’s actual path.
+The current source tag is `v0.28.25`. The previous `v0.26.0` tag preserves the layout used to build the earlier preview. At that tag the decoder and data live in `build/` and the app script is `build-lab.sh`. On the main branch these moved to `engine/` and `build-app.sh`. Formatting changes affect byte comparisons. To check the notarized ZIP, run the following in a clone with tags and give the downloaded file’s actual path.
 
 ```sh
-python3 tools/check-preview.py "$HOME/Downloads/Zerkalo-0.27.0-arm64-notarized.zip"
+python3 tools/check-preview.py "$HOME/Downloads/Zerkalo-0.28.25-arm64-notarized.zip"
 ```
 
 This verifies the archive checksum and compares the two copies of the packaged JavaScript, vocabulary, credits and (from 0.27.0) context model against the tag. It does not execute the app or establish bit-for-bit reproducibility of the compiled Swift executables.

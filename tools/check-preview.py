@@ -9,6 +9,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASES = {
+    "f7e2849b8984a005dffbcc9db8b080f50ee97cef31c82cf152f81d7b45ec34c7": ("0.28.25", "engine"),
     "5443fb7da2d893832f9908dae4f6dccd151476ead5331a19c9aba0dbccc81fb8": ("0.26.0", "build"),
     "347de6d0419bbfa94cc0c60528dafaa35ef8b29c57336958d835a4dca27c288a": ("0.27.0", "engine"),
 }

@@ -12,7 +12,7 @@ Try `hillo` with your right hand or `gessw` with your left, then press Space. Bo
 
 ## Try it on a Mac
 
-Zerkalo requires **Apple silicon and macOS 26 or later**. The [0.27.0 preview](https://zerkalo.ai/#mac) is signed with Developer ID and notarized by Apple. See [setup and compatibility](https://zerkalo.ai/support) and [release verification](release/README.md#direct-preview).
+Zerkalo requires **Apple silicon and macOS 26 or later**. The [0.28.25 public beta](https://zerkalo.ai/#mac) is signed with Developer ID and notarized by Apple. See [setup and compatibility](https://zerkalo.ai/support) and [release verification](release/README.md#direct-preview).
 
 To try the app from source, install Xcode 26 with the macOS 26 SDK. Run these commands from the repository root.
 
@@ -25,7 +25,7 @@ On a fresh setup, choose a hand and follow the highlighted keys to type “hello
 
 Choose **Practice → Free typing** and click the typing area. You can try the decoder here without installing an input source. Select your hand in **Typing**. Tap Command on that side to cycle suggestions, Shift to capitalize, or Option for numbers and punctuation.
 
-The app and keyboard are separate executables. To use Zerkalo across apps, follow the [local keyboard build instructions](CONTRIBUTING.md#test-the-input-method) or use Keyboard Setup in the distributed preview.
+The app and keyboard are separate executables. To use Zerkalo across apps, follow the [local keyboard build instructions](CONTRIBUTING.md#test-the-input-method) or use Keyboard Setup in the distributed beta.
 
 <img src="docs/welcome.png" width="384" alt="First launch in the development build. The right-hand guide highlights H in H I L L O, followed by Space.">
 
@@ -33,13 +33,13 @@ The app and keyboard are separate executables. To use Zerkalo across apps, follo
 
 Suggestions run on your Mac. The keyboard keeps recent words in memory while you edit. We don’t receive your keystrokes, dictionary or practice history.
 
-Learning happens in Practice. If you enable **History → Save completed tests**, Zerkalo stores guided test keystrokes and timings on your Mac. Free typing is excluded from automatic reports. [Inspect the data paths and deletion controls](PRIVACY.md).
+Learning happens in Practice and in optional, per-app learning sessions. **App rules → Learn for 24h** saves common word choices, suggestion actions and timing locally. If you enable **History → Save completed tests**, Zerkalo stores guided test keystrokes and timings on your Mac. Free typing has a separate **Record keys** control. [Inspect the data paths and deletion controls](PRIVACY.md).
 
 ## Explore the code
 
 | Directory | Start here |
 | --- | --- |
-| [engine](engine/) | [Ranking and spelling](engine/engine.js), [Swift composition and on-device prediction](engine/Core.swift), [settings](engine/Settings.swift) |
+| [engine](engine/) | [Ranking and spelling](engine/engine.js), [Swift composition and phrase prediction](engine/Core.swift), [settings](engine/Settings.swift) |
 | [keyboard](keyboard/) | [InputMethodKit events](keyboard/main.swift), editing and suggestion windows |
 | [app](app/) | [Practice](app/Session.swift), [learning](app/PracticeLearning.swift), preferences and keyboard setup |
 | [tests](tests/) | Decoder, native editor, practice, installation and website checks |

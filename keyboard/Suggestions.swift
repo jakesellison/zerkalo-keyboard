@@ -9,6 +9,7 @@ private final class SuggestionPanel: NSPanel {
 // Each client owns its own non-activating panel. The host editor keeps key focus.
 final class SuggestionBar: NSObject {
     let inline = InlineEnding()
+    private var maximumChoiceWidth: CGFloat = 162
     private var pending: DispatchWorkItem?
     private var onPick: ((Int) -> Void)?
     private var onToggle: (() -> Void)?
@@ -182,7 +183,8 @@ final class SuggestionBar: NSObject {
         window = panel
         let row = SuggestionSurface.choices(
             model, availableWidth: bounds.width - 18, reviewing: reviewing,
-            owner: self, choose: #selector(choose(_:)), toggle: #selector(toggle(_:)))
+            owner: self, choose: #selector(choose(_:)), toggle: #selector(toggle(_:)),
+            maximumChoiceWidth: maximumChoiceWidth)
         let size = row.frame.size
         buttons = row.buttons
         disclosure = row.disclosure

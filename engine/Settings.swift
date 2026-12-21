@@ -26,16 +26,95 @@ enum Correction: String, Codable, CaseIterable {
     case careful = "Careful", balanced = "Balanced", bold = "Bold", disabled = "Off"
 }
 enum Prediction: String, Codable, CaseIterable {
-    case off = "Off", phrases = "Phrases", smart = "Phrases + AI"
+    case off = "Off", phrases = "Phrases"
+    init(from decoder: Decoder) throws {
+        let source = try decoder.singleValueContainer()
+        let value = try source.decode(String.self)
+        if value == "Phrases + AI" { self = .phrases; return }
+        guard let mode = Self(rawValue: value) else {
+            throw DecodingError.dataCorruptedError(in: source, debugDescription: "Unknown next-word mode")
+        }
+        self = mode
+    }
+}
+enum Caps: String, Codable, CaseIterable {
+    case off = "Off", standard = "Standard", strong = "Strong"
+}
+enum Punctuation: String, Codable, CaseIterable {
+    case off = "Off", standard = "Standard", strong = "Strong"
+}
+enum Typos: String, Codable, CaseIterable {
+    case off = "Off", standard = "Standard", strong = "Strong"
 }
 enum Panels: String, Codable, CaseIterable {
     case adaptive = "Adaptive", full = "Always", manual = "On demand"
 }
+// A nil choice follows Typing. Learning consent belongs to the app rule,
+// so resetting typing preferences never starts or clears a session.
+struct TypingOverrides: Codable, Equatable {
+    var correction: Correction?
+    var prediction: Prediction?
+    var panels: Panels?
+    var hand: TypingHand?
+    var smartCaps: Bool?
+    var capsLevel: Caps?
+    var punctuationLevel: Punctuation?
+    var typoLevel: Typos?
+    var learnedAssistance: Bool?
+    var useThumb: Bool?
+    var undoShift: Bool?
+    var symbolShortcut: Bool?
+    var cycleSpace: Bool?
+}
+
 struct AppRule: Codable, Identifiable, Equatable {
     var id: String
     var name: String
+    // Keep resolved values for older keyboard builds and the feedback gate.
     var correction: Correction
     var prediction: Prediction
+    var overrides: TypingOverrides?
+    mutating func resolve(corrections: Correction, nextWords: Prediction) {
+        if overrides == nil {
+            // Old rules copied both values on creation. Keep explicit exclusions.
+            overrides = TypingOverrides(
+                correction: correction == corrections && correction != .disabled ? nil : correction,
+                prediction: prediction == nextWords && prediction != .off ? nil : prediction)
+        }
+        if let old = overrides?.smartCaps {
+            if overrides?.capsLevel == nil { overrides?.capsLevel = old ? .standard : .off }
+            overrides?.smartCaps = nil
+        }
+        correction = overrides?.correction ?? corrections
+        prediction = overrides?.prediction ?? nextWords
+        // Re-enabling corrections must never silently resume a stopped session.
+        if !allowsFeedback && learningSession != nil { setLearning(false) }
+    }
+    var feedbackID: UUID?
+    var learningSession: UUID?
+    var learningStarted: Date?
+    var learningEnd: Date? { learningStarted?.addingTimeInterval(86400) }
+    var isLearning: Bool {
+        allowsFeedback && learningSession != nil && (learningEnd ?? .distantPast) > Date()
+    }
+    var allowsFeedback: Bool {
+        guard correction != .disabled, !id.isEmpty else { return false }
+        let lower = id.lowercased()
+        guard
+            ![
+                "studio.redducks.zerkalolab", "studio.redducks.zerkalolab.private",
+                "studio.redducks.inputmethod.zerkalo",
+            ].contains(lower)
+        else { return false }
+        return !["terminal", "iterm", "1password", "bitwarden", "keychain", "passwords", "keepass"].contains {
+            lower.contains($0)
+        }
+    }
+    mutating func setLearning(_ enabled: Bool) {
+        if enabled && feedbackID == nil { feedbackID = UUID() }
+        learningSession = enabled ? UUID() : nil
+        learningStarted = enabled ? Date() : nil
+    }
 }
 struct Settings: Codable, Equatable {
     // Optional for preferences written by 0.15.0.
@@ -44,13 +123,28 @@ struct Settings: Codable, Equatable {
     var hand: TypingHand?
     var typingHand: TypingHand { hand ?? .right }
     var correction = Correction.balanced
-    var prediction = Prediction.smart
+    var prediction = Prediction.phrases
     var panels = Panels.adaptive
     var cycleSpace = true
     var useThumb = true
     var undoShift = true
     var symbolShortcut: Bool?
     var smartCaps: Bool?
+    var capsLevel: Caps?
+    var punctuationLevel: Punctuation?
+    var typoLevel: Typos?
+    var caps: Caps {
+        get { capsLevel ?? (smartCaps == true ? .standard : .off) }
+        set { capsLevel = newValue; smartCaps = newValue != .off }
+    }
+    var punctuation: Punctuation {
+        get { punctuationLevel ?? .standard }
+        set { punctuationLevel = newValue }
+    }
+    var typos: Typos {
+        get { typoLevel ?? .off }
+        set { typoLevel = newValue }
+    }
     var learn = true
     // Migrate the old combined switch once. Training and use are independent thereafter.
     var learnedAssistance: Bool?
@@ -67,6 +161,15 @@ struct Settings: Codable, Equatable {
         return practiceCounts?[typingHand.rawValue]?.applying(to: base) ?? base
     }
     var rules = [AppRule]()
+    mutating func syncRules() {
+        for i in rules.indices { rules[i].resolve(corrections: correction, nextWords: prediction) }
+    }
+    mutating func addRule(id: String, name: String) {
+        rules.append(
+            AppRule(
+                id: id, name: name, correction: correction, prediction: prediction, overrides: TypingOverrides()
+            ))
+    }
     static var file: URL {
         URL.applicationSupportDirectory.appending(path: "Zerkalo Keyboard/settings.json")
     }
@@ -75,6 +178,7 @@ struct Settings: Codable, Equatable {
         do { data = try Data(contentsOf: url) } catch CocoaError.fileReadNoSuchFile { return Settings() }
         var settings = try JSONDecoder().decode(Settings.self, from: data)
         if settings.learnedAssistance == nil { settings.learnedAssistance = settings.learn }
+        settings.syncRules()
         return settings
     }
     // Never process an excluded editor with defaults if its rules are unreadable.
@@ -91,13 +195,29 @@ struct Settings: Codable, Equatable {
         _ = try Self.read(from: url)
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(self).write(to: url, options: .atomic)
+        var resolved = self
+        resolved.syncRules()
+        try JSONEncoder().encode(resolved).write(to: url, options: .atomic)
     }
     func forApp(_ id: String?) -> Settings {
         var copy = self
-        if let rule = rules.first(where: { $0.id == id }) {
+        if let index = rules.firstIndex(where: { $0.id == id }) {
+            copy.rules[index].resolve(corrections: correction, nextWords: prediction)
+            let rule = copy.rules[index]
             copy.correction = rule.correction
-            copy.prediction = rule.prediction
+            copy.prediction = rule.correction == .disabled ? .off : rule.prediction
+            if let local = rule.overrides {
+                copy.panels = local.panels ?? panels
+                copy.hand = local.hand ?? hand
+                if let caps = local.capsLevel { copy.caps = caps }
+                copy.punctuation = local.punctuationLevel ?? punctuation
+                copy.typos = local.typoLevel ?? typos
+                copy.learnedAssistance = local.learnedAssistance ?? learnedAssistance
+                copy.useThumb = local.useThumb ?? useThumb
+                copy.undoShift = local.undoShift ?? undoShift
+                copy.symbolShortcut = local.symbolShortcut ?? symbolShortcut
+                copy.cycleSpace = local.cycleSpace ?? cycleSpace
+            }
         }
         return copy
     }

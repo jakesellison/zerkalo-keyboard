@@ -1,15 +1,18 @@
 <h1>Your typing stays on your Mac.</h1>
-<p class="lead">We don’t collect or store what you type. Zerkalo works without an account or an internet connection.</p>
-<h2>When you type in other apps</h2>
-<p>Zerkalo uses recent words in memory to suggest the next one and help you fix mistakes. It doesn’t save a keystroke log from other apps or train on those conversations. The app you type into receives the text you enter and handles it under its own privacy policy.</p>
-<p>Suggestions use a built-in dictionary. If you choose <b>Phrases + AI</b>, Zerkalo can also use Apple’s on-device language model. To use the dictionary and phrases alone, choose <b>Typing → Next words → Phrases</b>.</p>
-<h2>What’s saved on your Mac</h2>
-<p><b>Settings and personal words.</b> Your preferences, app rules and words you add to the dictionary stay on this Mac. You can edit them in Zerkalo.</p>
-<p><b>Practice.</b> When learning is on, Zerkalo remembers patterns in your corrections. It learns only in Practice. Choosing between common words in Free typing can save a count for the chosen word and the word before it. Free typing text stays in memory until you clear the session or quit, unless you copy or export it.</p>
-<p><b>History.</b> If you enable <b>Save completed tests</b>, Zerkalo saves guided exercises, individual practice keystrokes, timing, suggestions and corrections in local reports. Free typing isn’t included in automatic saves.</p>
-<h2>How to clear your data</h2>
-<p>In <b>Typing</b>, turn off <b>Learn from Practice</b> to pause learning or choose <b>Reset learning → Reset…</b>, type <b>RESET</b> and confirm to clear learned patterns for both hands. This leaves personal words and test reports in place.</p>
-<p>In <b>History</b>, choose <b>Open folder</b> and delete the reports you no longer want in Finder. Turning off saving only affects future tests.</p>
+<p class="lead">Zerkalo works offline, without an account. Red Ducks Studio doesn’t receive your keystrokes, dictionary or learning history.</p>
+<h2>Typing in other apps</h2>
+<p>The keyboard uses recent words in memory to rank suggestions and help you edit. It doesn’t save a transcript or a log of individual keystrokes from other apps. The app you type into handles your text under its own privacy policy.</p>
+<p><b>App rules → Learn for 24h</b> starts an optional session for one app. Zerkalo saves timing, suggestion activity and counts of common word choices on your Mac. A choice can include the preceding word. These word pairs can be read from the saved data.</p>
+<p>Recent activity expires after 24 hours. Session totals and word choices expire 30 days after the session starts. Zerkalo hides expired data and removes it when it next writes or cleans up the files. In <b>Learning sessions</b>, you can stop a session, edit choices or delete the session.</p>
+<h2>Dictionary</h2>
+<p>When you use <b>+</b>, Zerkalo saves the spelling and any checked example phrase on your Mac. Press Tab before saving to leave out the phrase. Edit or remove entries in <b>Dictionary</b>.</p>
+<h2>Practice and recordings</h2>
+<p><b>Learn from Practice</b> saves correction patterns and word choices, even with History off. Turn it off in <b>Typing</b> to stop learning from exercises. <b>Learned assistance</b> controls whether your patterns influence suggestions.</p>
+<p><b>History → Save completed tests</b> saves Guided exercises, individual practice keystrokes, timing, suggestions and corrections. It excludes Free typing.</p>
+<p><b>Free typing → Record keys</b> saves a separate file with keys, timing and suggestions, including text you erase. Recording stops when you stop it, pause or leave the practice window. Without recording, the Free typing draft stays in memory until you clear the session or quit.</p>
+<h2>Delete local data</h2>
+<p>Choose <b>Typing → Reset learning</b> and type <b>RESET</b> to clear learned patterns and app learning sessions. Your dictionary, reports and recordings stay in place.</p>
+<p>Choose <b>History → Open folder</b> to delete reports in Finder. Look in <b>Free recordings</b> for recorded sessions. These files stay on your Mac until you delete them, even if you remove Zerkalo.</p>
 <h2>What you choose to share</h2>
 <p>Exports can include raw practice keys, drafts and suggestions. Check a report before sharing it. Your own backups and any folder you sync may also keep copies.</p>
 <p>Cloudflare serves this site and its downloads. We use aggregate request counts to estimate visits and downloads by version. The website sets no analytics cookies. If you email <a href="mailto:hello@redducks.studio">hello@redducks.studio</a>, we receive your address and what you send. The keyboard doesn’t send us typing data or analytics.</p>

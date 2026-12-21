@@ -101,6 +101,19 @@ func runChecks(_ app: AppDelegate) {
             "every Practice capital on " + hand.rawValue)
     }
     m.reset(); m.settings.hand = .right; m.lesson(""); m.start()
+    keys("yypoj ")
+    check(m.currentText == "yypoj", "Free typing preserves the default literal")
+    m.press("⌫")
+    check(
+        m.currentText == "typoj" && m.composer.suggestions?.words.contains("typo") == true,
+        "restore the readable draft in Free typing")
+    m.press("⌫")
+    keys(" ")
+    check(m.currentText == "typo", "repair a reopened draft in Free typing")
+    keys("yypoj")
+    m.press("Esc")
+    m.press("⌫")
+    check(m.composer.shown == "yypoj", "reopen an explicit literal as written")
     m.settings.smartCaps = true
     m.reset(); m.lesson(""); m.start()
     keys("i il ")
@@ -109,6 +122,8 @@ func runChecks(_ app: AppDelegate) {
     check(m.currentText == "I is hello?", "question mark in Free typing")
     m.press("/", capital: true)
     check(m.composer.final == "Z", "Free typing keeps Z after spaces")
+    keys("oom hillo. youui ")
+    check(m.currentText.hasSuffix("Zoom hello. You're"), "Free typing sentence starts and apostrophes")
     m.settings.smartCaps = nil
     m.reset(); m.lesson(""); m.start()
     keys("lomonp")
@@ -503,6 +518,7 @@ func runChecks(_ app: AppDelegate) {
         return row
     }
     let choices = verifyAnchor("cave")
+    check(choices.addButton?.title == "+", "Guided has Add word")
     guard let button = choices.buttons.first(where: { $0.title == "cave" }) else {
         fatalError("Missing cave button")
     }
@@ -674,8 +690,38 @@ func runChecks(_ app: AppDelegate) {
                     characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code)!)
         }
     }
+    m.startRecording()
+    check(m.recording != nil, "explicit recording starts in Free typing")
+    keys("hillo "); tapModifier(54, .command)
+    m.press("⌫")
+    m.pause()
+    check(m.recording == nil, "pause ends recording")
+    let recording = try! String(contentsOf: m.lastRecording!, encoding: .utf8)
+    let replayRows = recording.split(separator: "\n").map {
+        try! JSONSerialization.jsonObject(with: Data($0.utf8)) as! [String: Any]
+    }
+    check(replayRows.filter { $0["action"] as? String == "keyDown" }.count == 6, "physical event coverage")
+    check(
+        replayRows.contains { $0["accepted"] as? String == "hello" }
+            && replayRows.last?["action"] as? String == "stop", "acceptance and stop")
+    check(
+        replayRows.allSatisfy { $0["ms"] != nil }
+            && replayRows.contains { $0["action"] as? String == "modifier" },
+        "monotonic timestamps and modifiers")
+    print("Local Free typing event recording and stop passed")
+    m.reset(); m.focusPractice()
     let previousPanel = m.settings.panels
     m.settings.panels = .full
+    m.reset(); m.start(); keys("miu,il")
+    let addChoiceCount = m.composer.liveChoices!.words.count
+    for _ in 0..<addChoiceCount { tapModifier(54, .command) }
+    check(m.entry.phase == .cycling, "Command reaches Add word in Free typing")
+    tapModifier(54, .command)
+    check(m.entry.phase == .idle && m.composer.liveChoices?.selected == 0, "Command wraps after Add word")
+    for _ in 0..<addChoiceCount { tapModifier(54, .command) }
+    keys(" ")
+    check(m.entry.phase == .editing && m.position == 0, "Space opens editor in Free typing")
+    m.press("Esc")
     m.reset(); m.start(); keys("miu,il")
     w.sendEvent(
         NSEvent.keyEvent(
@@ -689,6 +735,21 @@ func runChecks(_ app: AppDelegate) {
     check(m.entry.word == "Vercel", "literal input with both hands")
     tapModifier(54, .command)
     check(m.currentText == "Vercel" && m.vocabulary == "Vercel\n" && !m.dirty, "saved in Free typing")
+    m.reset(); m.start()
+    m.press("m", capital: true); m.press(",", capital: true)
+    check(Passage(m).choices?.entry != nil && m.composer.final == "MC", "acronym keeps plus in Practice")
+    tapModifier(54, .command); tapModifier(54, .command)
+    check(m.entry.phase == .cycling, "Command reaches plus for MC")
+    keys(" "); keys("VM"); tapModifier(54, .command)
+    check(m.currentText == "VM" && m.vocabulary.contains("VM\n"), "replace acronym in Free typing")
+    check(m.trials.last?.raw == "m," && m.trials.last?.guess == "MC", "retain actual Practice input")
+    m.lesson("hello"); m.start(); keys("hillo")
+    m.pick(WordEntry.add)
+    waitForFinish(0.8)
+    check(m.entry.phase == .editing && m.running && m.position == 0, "Guided waits for the spelling field")
+    keys("Hello"); tapModifier(54, .command)
+    check(m.done && m.trials.last?.chosen == "Hello", "Guided accepts an explicit spelling")
+    m.lesson("")
     try? FileManager.default.removeItem(at: m.testDictionary)
     m.composer.engine.applyVocabulary("")
     m.settings.panels = previousPanel

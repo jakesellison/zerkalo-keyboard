@@ -18,6 +18,12 @@ struct ProfilePattern: Equatable {
     let label: String
     let title: String
     let evidence: String
+    struct Slip: Equatable {
+        let pressed: Character
+        let expected: Character
+        let letter: Character
+    }
+    let slip: Slip?
     let examples: [ProfileExample]
     var changesSpace: Bool { examples.first?.changesSpace == true }
 
@@ -36,9 +42,10 @@ struct ProfilePattern: Equatable {
         let guided = history?.profile == base ? history : nil
         var groups = [ProfilePattern]()
         var samples = [ProfileExample]()
-        func collect(_ label: String, _ title: String, _ info: String) {
+        func collect(_ label: String, _ title: String, _ info: String, slip: Slip? = nil) {
             guard !samples.isEmpty else { return }
-            groups.append(ProfilePattern(label: label, title: title, evidence: info, examples: samples))
+            groups.append(
+                ProfilePattern(label: label, title: title, evidence: info, slip: slip, examples: samples))
             samples.removeAll()
         }
         func evidence(_ n: Int?, _ runs: Int?, _ more: Int?) -> String {
@@ -105,7 +112,8 @@ struct ProfilePattern: Equatable {
                 : "For \(letter.uppercased()), you sometimes press \(key) instead of \(intended)."
             collect(
                 "\(key.capitalized) for \(letter.uppercased())", title,
-                evidence(guided?.counts[pair], guided?.runs[pair], counts.substitutions[pair]))
+                evidence(guided?.counts[pair], guided?.runs[pair], counts.substitutions[pair]),
+                slip: Slip(pressed: pressed, expected: expected, letter: letter))
         }
         for (raw, word) in profile.omissions.sorted(by: { $0.key < $1.key }) {
             var without = profile
@@ -144,9 +152,10 @@ struct ProfilePattern: Equatable {
             var without = profile
             without.readingVotes?[id] = nil
             _ = compare(word, Composer.keys(for: word, hand: hand), nil, without: without, prefix: prefix)
-            let context = previous == 0 ? "at the start" : "after “\(words[previous-1])”"
+            let context = previous == 0 ? "without a recorded previous word" : "after “\(words[previous-1])”"
             collect(
-                "Word choice · " + prefix + word, "You prefer “\(word)” \(context).", "\(n) explicit choices")
+                "Word choice · " + prefix + word, "“\(word)” \(context)",
+                "\(n) \(n == 1 ? "choice" : "choices")")
             if groups.count >= 24 { break }
         }
         return groups
@@ -254,10 +263,22 @@ struct ProfileComparison: View {
                 }
             }
             Divider()
-            VStack(alignment: .leading, spacing: 5) {
-                Text(pattern.title).font(.system(size: 16, weight: .semibold)).fixedSize(
-                    horizontal: false, vertical: true)
-                Text(pattern.evidence).caption().settingsTarget("profile-effect-\(index)")
+            HStack(spacing: 10) {
+                if let slip = pattern.slip {
+                    HStack(spacing: 8) {
+                        Text(slip.letter.uppercased()).mono(17).padding(.trailing, 8)
+                        Text("Pressed").caption()
+                        ShortcutKey(slip.pressed.uppercased())
+                        Image(systemName: "arrow.right").caption()
+                        Text("Expected").caption()
+                        ShortcutKey(slip.expected.uppercased())
+                    }.help(pattern.title).accessibilityElement(children: .ignore)
+                        .accessibilityLabel(pattern.title)
+                } else {
+                    Text(pattern.title).fontWeight(.medium).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+                Text(pattern.evidence).caption().fixedSize().settingsTarget("profile-effect-\(index)")
             }
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 9) {
                 GridRow {
@@ -308,7 +329,7 @@ struct ProfileComparison: View {
     private func choice(_ example: ProfileExample, personal: Bool) -> some View {
         let word = personal ? example.word : example.before[0]
         let typed = !personal && word == example.raw
-        var text = AttributedString(typed ? "As typed" : word)
+        var text = AttributedString(word)
         if personal, let i = example.highlight, i < word.count {
             let letter = text.characters.index(text.startIndex, offsetBy: i)
             text[letter..<text.characters.index(after: letter)].underlineStyle = .single
@@ -317,8 +338,12 @@ struct ProfileComparison: View {
             if personal && !example.changesSpace {
                 Image(systemName: "plus").font(.system(size: 10, weight: .semibold))
             }
-            Text(text).font(.system(size: 14, weight: personal ? .semibold : .regular))
-                .lineLimit(1).minimumScaleFactor(0.8)
+            if typed {
+                Image(systemName: "keyboard").font(.system(size: 14)).help("As typed · " + example.raw)
+            } else {
+                Text(text).font(.system(size: 14, weight: personal ? .semibold : .regular))
+                    .lineLimit(1).minimumScaleFactor(0.8)
+            }
         }.padding(.horizontal, personal ? 9 : 0).frame(height: 27)
             .foregroundStyle(personal && example.changesSpace ? canvas : ink)
             .background(personal && example.changesSpace ? ink : .clear, in: RoundedRectangle(cornerRadius: 6))

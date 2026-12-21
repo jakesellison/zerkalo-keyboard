@@ -76,11 +76,17 @@ struct TraceView: View {
             if let target = trial.target {
                 HStack {
                     Text("Target keys").caption()
-                    Text(Composer.keys(for: target, hand: trial.hand ?? .right).uppercased()).mono().lineLimit(
-                        1)
+                    KeySequence(keys: Composer.keys(for: target, hand: trial.hand ?? .right), progress: 0)
                     Spacer()
-                    Text("First guess  \(trial.guess)     Accepted  \(trial.chosen)").caption().lineLimit(1)
-                }
+                    if trial.guess != trial.chosen {
+                        Text(trial.guess).foregroundStyle(muted).help("First guess")
+                        Image(systemName: "arrow.right").caption()
+                    }
+                    Text(trial.chosen).fontWeight(.medium)
+                        .foregroundStyle(trial.finalHit == false ? coral : ink)
+                        .help("Accepted")
+                }.lineLimit(1).accessibilityElement(children: .combine)
+                    .accessibilityHint("First guess \(trial.guess), accepted \(trial.chosen)")
             } else {
                 HStack {
                     TextField("What word did you mean?", text: $intended)
@@ -132,9 +138,7 @@ struct TraceView: View {
                 Text(step.key).mono(15).padding(.horizontal, 10).frame(minWidth: 42, minHeight: 36)
                     .background(softFill, in: RoundedRectangle(cornerRadius: 7))
                     .foregroundStyle(mistake == nil ? ink : coral)
-                Text(step.raw.isEmpty ? "—" : step.raw).mono(18)
-                Image(systemName: "arrow.right").foregroundStyle(muted)
-                Text(step.suggestion.isEmpty ? "—" : step.suggestion).mono(18)
+                resolution(step, size: 18)
                 Spacer()
                 if let mistake {
                     Text("Expected \(mistake.uppercased())").foregroundStyle(coral)
@@ -165,28 +169,43 @@ struct TraceView: View {
             }
         }
     }
+    private func resolution(_ step: Stroke, size: CGFloat) -> some View {
+        HStack(spacing: 8) {
+            if !step.raw.isEmpty && step.raw != step.suggestion && !step.suggestion.isEmpty {
+                Text(step.raw).mono(size).foregroundStyle(muted)
+                Image(systemName: "arrow.right").font(.system(size: 10)).foregroundStyle(muted)
+            }
+            let value = step.suggestion.isEmpty ? step.raw : step.suggestion
+            Text(value.isEmpty ? "—" : value).mono(size).layoutPriority(1)
+        }.lineLimit(1)
+    }
+
     private func row(_ i: Int, mistake: Character?) -> some View {
         let s = trial.steps[i]
         let others = s.alternatives.filter { $0 != s.suggestion }
+        let detail = [s.reason, s.confidence, others.joined(separator: ", ")].filter { !$0.isEmpty }.joined(
+            separator: " · ")
         return Button {
             playing = false; cursor = i
         } label: {
-            HStack(alignment: .top, spacing: 12) {
-                Text("\(s.ms) ms").mono(11).foregroundColor(muted).frame(width: 76, alignment: .trailing)
-                Text(s.key).mono().foregroundColor(mistake == nil ? ink : coral).frame(width: 52)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\(s.raw)  →  \(s.suggestion)").mono()
-                    Text(([s.reason] + others).filter { !$0.isEmpty }.joined(separator: "  ·  ")).caption()
-                        .lineLimit(2)
-                }
+            HStack(spacing: 12) {
+                Text("\(s.ms) ms").mono(11).foregroundColor(muted).frame(width: 70, alignment: .trailing)
+                Text(s.key).mono(12).foregroundColor(mistake == nil ? ink : coral)
+                    .padding(.horizontal, 5).frame(minWidth: 24, minHeight: 23)
+                    .background(i == cursor ? canvas : softFill, in: RoundedRectangle(cornerRadius: 4))
+                    .frame(width: 54)
+                resolution(s, size: 13)
                 Spacer()
                 if let mistake {
-                    Text("Use \(mistake.uppercased())").font(.caption).foregroundStyle(coral)
-                } else {
-                    Text(s.confidence).caption()
+                    Image(systemName: "arrow.right").font(.system(size: 10)).foregroundStyle(muted)
+                    ShortcutKey(mistake.uppercased())
+                } else if !others.isEmpty {
+                    Text(others.prefix(3).joined(separator: "   ")).caption()
                 }
             }.padding(8).background(i == cursor ? softFill : Color.clear, in: RoundedRectangle(cornerRadius: 7))
                 .contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityAddTraits(i == cursor ? .isSelected : [])
+        }.buttonStyle(.plain).lineLimit(1).help(detail)
+            .accessibilityHint((mistake.map { "Expected " + $0.uppercased() + ". " } ?? "") + detail)
+            .accessibilityAddTraits(i == cursor ? .isSelected : [])
     }
 }

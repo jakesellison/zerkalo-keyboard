@@ -48,6 +48,149 @@ func exerciseController() {
     func tapShift() {
         send("", 60, .shift, .flagsChanged); send("", 60, [], .flagsChanged)
     }
+    // Across both layouts, deleting a letter after reopening an automatic
+    // "As typed" fallback should match deleting it in the original draft.
+    let sample = try! String(
+        contentsOf: Bundle.main.url(forResource: "words", withExtension: "txt")!, encoding: .utf8)
+    for hand in TypingHand.allCases {
+        var checked = 0
+        for word in sample.split(separator: " ").prefix(1000) where word.count >= 4 {
+            var draft = Composer(oneHand: true)
+            draft.settings.hand = hand
+            let keys = draft.physicalKeys(String(word)) + (hand == .right ? "j" : "f")
+            draft.append(keys)
+            guard draft.final == keys, draft.shown != keys, !draft.engine.vocabularyWord(keys) else { continue }
+            var reopened = draft
+            reopened.reopenChoices()
+            check(
+                reopened.shown == draft.shown && reopened.originalKeys == draft.originalKeys
+                    && reopened.readings == draft.readings, "reopen a default literal without reinterpreting it"
+            )
+            draft.back(); draft.restoreChoices()
+            reopened.back(); reopened.restoreChoices()
+            check(
+                reopened.shown == draft.shown && reopened.final == draft.final
+                    && reopened.readings == draft.readings,
+                "same Backspace result before and after Space")
+            checked += 1
+        }
+        check(checked > 50, "exercise enough distinct fallback drafts")
+        print("Verified \(checked) reopened drafts on \(hand.rawValue)")
+    }
+    let initialSettings = controller.state.settings
+    controller.state.settings.caps = .strong
+    controller.state.settings.punctuation = .strong
+    controller.state.settings.typos = .strong
+    let strong = controller.state.settings
+    check(
+        try! JSONDecoder().decode(Prediction.self, from: Data("\"Phrases + AI\"".utf8)) == .phrases,
+        "migrate legacy next words")
+    check(
+        !Engine.shared.decode("koilny", "", false, true, "", false, false)[1].contains("'"),
+        "disable apostrophe rule")
+    for web in [false, true] {
+        view.identifier = web ? NSUserInterfaceItemIdentifier("WebEditor") : nil
+        controller.state.normal = true
+        type("im ")
+        check(view.string == "I'm " && controller.state.normal, "pronoun before hand detection")
+        clear()
+        type(Composer.keys(for: "are") + " " + Composer.keys(for: "you") + ". ")
+        check(view.string == "Are you? ", "automatic question at a verified sentence boundary")
+        clear()
+        type("im ypyinh")
+        optionTap()
+        type("/ ")
+        check(view.string == "I'm typing? ", "question from symbol pad")
+        clear()
+        for (mark, code, shift) in [("?", UInt16(44), UInt16(60)), ("!", 18, 56)] {
+            type("im ypyinh")
+            send("", shift, .shift, .flagsChanged)
+            check(!send(mark, code, .shift), "literal punctuation passes through")
+            view.insertText(mark, replacementRange: NSRange(location: NSNotFound, length: 0))
+            send("", shift, [], .flagsChanged)
+            type(" ")
+            check(view.string == "I'm typing" + mark + " ", "keep typed punctuation")
+            type("ok;y ")
+            check(view.string.hasSuffix("Okay "), "capital after question or exclamation")
+            clear()
+        }
+        type("im ypyinh ")
+        check(view.string == "I'm typing ", "clear swap repaired in the Space event")
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
+        check(
+            view.string == "I'm typing " && controller.recent.last?.input.final == "typing",
+            "word-only repair before punctuation")
+        tapShift()
+        check(view.string == "I'm ypyinh ", "word repair undo")
+        clear()
+        type("im ypyinh hi")
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
+        check(
+            view.hasMarkedText() && view.string.hasPrefix("I'm typing "),
+            "fast typing keeps the repair without interrupting the next draft")
+        clear()
+        type("yhoulh ")
+        check(view.string == "Though ", "repair a missed shared key on Space")
+        tapShift()
+        check(view.string == "yhoulh ", "restore original keys after pair correction")
+        clear()
+        type("yhoulh")
+        send("", 53)
+        type(" ")
+        check(view.string == "yhoulh ", "respect explicit raw pair")
+        clear()
+        view.string = "Text to keep"
+        view.setSelectedRange(NSRange(location: 0, length: 0))
+        type("im ypyinh.")
+        check(view.hasMarkedText(), "pausing at a period keeps the current draft active")
+        type(" ")
+        check(
+            view.string == "I'm typing. Text to keep" && view.selectedRange().location == 12,
+            "preserve suffix and caret")
+        tapShift()
+        check(view.string == "I'm ypyinh. Text to keep", "undo preserves following text")
+        clear()
+        type("im ypyinh yo lii im ypyinh ")
+        check(view.string == "I'm typing to see I'm typing ", "repeated swaps need no pause")
+        clear()
+        type("im ypyinh")
+        send("", 53)
+        type(" ")
+        check(view.string == "I'm ypyinh ", "explicit raw spelling wins")
+        clear()
+        view.string = "Now/ "
+        view.setSelectedRange(NSRange(location: 5, length: 0))
+        type("im ypyinh. ")
+        check(view.string == "Now/ I'm typing. ", "word commit after a gap")
+        tapShift()
+        check(view.string == "Now/ I'm ypyinh. ", "partial undo cannot replace earlier text")
+        clear()
+        type("pli;li li;ii iy nihink. ")
+        check(view.string == "Please li;ii it behind. ", "one insertion during the Space callback")
+        type("hillo ")
+        let committed = view.string
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.55))
+        check(
+            view.string == committed && committed == "Please li;ii it behind. Hello ",
+            "a later word cannot rewrite an earlier sentence")
+        for spelling in ["im", "i'm", "i’m"] {
+            clear()
+            type(spelling + " ypyinh. ")
+            let expected = spelling.contains("’") ? "I’m" : "I'm"
+            check(view.string == expected + " typing. ", "word commit after typed and automatic apostrophes")
+            tapShift()
+            check(view.string == expected + " ypyinh. ", "undo preserves contraction")
+        }
+        clear()
+        controller.state.settings.hand = .left
+        type(Composer.keys(for: "are", hand: .left) + " " + Composer.keys(for: "you", hand: .left) + ". ")
+        check(view.string == "Are you? ", "left hand separate period")
+        clear()
+        controller.state.settings = strong
+    }
+    view.identifier = nil
+    controller.state.settings = initialSettings
+    print("Word commit, stable prior text, punctuation and undo passed")
     if CommandLine.arguments.contains("--bench-delete") {
         var times = [Double]()
         for _ in 0..<12 {
@@ -255,6 +398,7 @@ func exerciseController() {
             check(send("", 125, .option), "cycle capital " + expected)
         }
         check(view.string == expected, "capital " + expected)
+        check(controller.bar.addButton?.title == "+", "every capital offers Add word: " + expected)
     }
     for hand in TypingHand.allCases {
         controller.state.settings.hand = hand
@@ -287,6 +431,115 @@ func exerciseController() {
     check(view.string == "i ", "old settings preserve lowercase i")
     clear()
     controller.state.settings.smartCaps = true
+    for web in [false, true] {
+        view.identifier = web ? NSUserInterfaceItemIdentifier("WebEditor") : nil
+        controller.state.normal = true
+        type("ok;y ni,i! ")
+        check(view.string == "Okay nice! ", "sentence case when one-hand detection arrives late")
+        clear()
+        controller.state.normal = true
+        controller.state.settings.hand = .left
+        type(Composer.keys(for: "okay", hand: .left) + " ")
+        check(view.string == "Okay ", "left-hand sentence case after switching")
+        clear()
+        controller.state.settings.hand = .right
+        controller.state.normal = true
+        type("ok;y"); tapShift(); type(" ")
+        check(view.string == "okay ", "manual case override on returning to one hand")
+        clear()
+        type("okay nice! ")
+        check(view.string == "okay nice! ", "physical two-hand text stays literal")
+        clear()
+        type("hillo ")
+        view.setSelectedRange(NSRange(location: 0, length: view.string.utf16.count))
+        type("ok;y ")
+        check(view.string == "Okay ", "sentence case when replacing a whole message")
+        clear()
+        type("hillo ")
+        // A chat editor can empty the field without changing input clients.
+        view.string = ""
+        view.setSelectedRange(NSRange(location: 0, length: 0))
+        type("ok;y ")
+        check(view.string == "Okay " && controller.state.prefix == "Okay ", "fresh message drops stale context")
+        // Sending a message can clear the editor without a Return key or
+        // a commit callback. Exercise both pass-through and marked drafts.
+        for prior in ["both hands", "100", "abc@abc", "ok;y"] {
+            clear()
+            type(prior)
+            check(controller.state.literal || view.hasMarkedText(), "exercise a live draft")
+            view.string = ""
+            view.setSelectedRange(NSRange(location: 0, length: 0))
+            type("ok;y")
+            check(view.hasMarkedText() && view.string == "Okay", "restart after host cleared " + prior)
+            type(" ")
+            check(view.string == "Okay " && controller.state.prefix == "Okay " && controller.recent.count == 1,
+                "Space keeps only the fresh draft")
+        }
+        for key in [UInt16(49), UInt16(51)] {
+            clear()
+            type("hillo")
+            view.string = ""
+            view.setSelectedRange(NSRange(location: 0, length: 0))
+            check(!send(key == 49 ? " " : "", key) && view.string.isEmpty && controller.state.raw.isEmpty,
+                "Space and Backspace pass through without resurrecting a removed draft")
+        }
+        for literal in ["both hands", "123", "abc@"] {
+            clear()
+            type(literal + "ok;y ")
+            check(view.string == literal + "ok;y ", "keep a continuing literal word intact")
+        }
+        clear()
+        type("abc@")
+        view.setSelectedRange(NSRange(location: 0, length: view.string.utf16.count))
+        type("ko ")
+        check(view.string == "Do ", "typing over a selected literal starts a new word")
+        clear()
+        type("ok;y")
+        send("", 53)
+        type("o ")
+        check(view.string == "ok;yo ", "Escape stays literal within the same word")
+        clear()
+        type("ok;y")
+        send("", 53)
+        view.string = ""
+        view.setSelectedRange(NSRange(location: 0, length: 0))
+        type("oi ")
+        check(view.string == "We ", "Escape cannot lock the next message")
+        clear()
+        type("abc@")
+        view.string = ""
+        view.setSelectedRange(NSRange(location: 0, length: 0))
+        let beforeLeft = controller.state.settings
+        controller.state.settings.hand = .left
+        controller.state.settings.caps = .off
+        type(Composer.keys(for: "okay", hand: .left) + " ")
+        check(view.string == "okay ", "left-handed recovery with Caps off")
+        controller.state.settings = beforeLeft
+        clear()
+        send("", 51)
+        type("ok;y ")
+        check(view.string == "Okay ", "empty field after a host deletion")
+        clear()
+        for (prior, expected) in [("Finished. ", "Okay "), ("Still typing ", "okay ")] {
+            view.string = prior
+            view.setSelectedRange(NSRange(location: prior.utf16.count, length: 0))
+            controller.state.normal = true
+            type("ok;y ")
+            check(view.string == prior + expected, "switch back at a verified boundary " + prior)
+            clear()
+        }
+        controller.state.normal = true
+        type("ok;y"); send("", 53)
+        check(view.string == "ok;y", "Escape after switching hands")
+        clear()
+        controller.state.settings.smartCaps = false
+        controller.state.normal = true
+        type("ok;y ")
+        check(view.string == "okay ", "disabled Smart Caps during mode switch")
+        clear()
+        controller.state.settings.smartCaps = true
+    }
+    view.identifier = nil
     type("i ")
     check(view.string == "I ", "capitalize the pronoun")
     tapShift()
@@ -296,7 +549,7 @@ func exerciseController() {
     check(view.string == "i ", "literal lowercase i")
     clear()
     type("i, i. il ")
-    check(view.string == "I, I. is ", "pronoun with punctuation and longer words")
+    check(view.string == "I, I. Is ", "pronoun with punctuation and longer words")
     clear()
     type("i'm ")
     check(view.string == "I'm ", "capitalize pronoun before apostrophe")
@@ -314,6 +567,35 @@ func exerciseController() {
     check(view.string == "I ", "left side pronoun")
     clear()
     controller.state.settings.hand = .right
+    type("hillo. hillo! hillo? hillo, hillo ")
+    check(view.string == "Hello. Hello! Hello? Hello, hello ", "sentence marks and commas")
+    clear()
+    controller.state.engine.applyVocabulary("eBay")
+    type(Composer.keys(for: "ebay") + " ")
+    check(view.string == "eBay ", "personal casing overrides sentence start")
+    controller.state.engine.applyVocabulary("")
+    clear()
+    controller.state.settings.hand = .left
+    type(Composer.keys(for: "hello", hand: .left) + " ")
+    check(view.string == "Hello ", "left-hand sentence start")
+    controller.state.settings.hand = .right
+    clear()
+    type("im youui yhiyui oimi ")
+    check(view.string == "I'm you're they're we've ", "positive contractions")
+    clear()
+    type("hillo"); tapShift(); type(" ")
+    check(view.string == "hello ", "manual lowercase at sentence start")
+    clear()
+    for (prior, result) in [
+        ("Hi. ", "Hello"), ("Dr. ", "hello"), ("Hi! “", "Hello"), ("hey\n", "Hello"), ("hey ", "hello"),
+        ("1.2 ", "hello"), ("\u{200B}", "Hello"), ("\u{FEFF}", "Hello"), ("$ ", "hello"),
+    ] {
+        view.string = prior
+        view.setSelectedRange(NSRange(location: prior.utf16.count, length: 0))
+        type("hillo ")
+        check(view.string == prior + result + " ", "sentence boundary " + prior)
+        clear()
+    }
     type("do you want that too")
     controller.commitComposition(view)
     check(send("?", 44, .shift) && view.string == "do you want that too?", "mark after a committed word")
@@ -322,10 +604,10 @@ func exerciseController() {
     check(view.string == "do you want that tooZ", "literal Z after word")
     clear()
     type("hillo")
-    check(!send("?", 44, .shift) && view.string == "hello", "live question mark still goes to editor")
+    check(!send("?", 44, .shift) && view.string == "Hello", "live question mark still goes to editor")
     clear()
     type("hillo "); send("?", 44, .shift); type("oom ")
-    check(view.string == "hello Zoom ", "word starting with Z after a space")
+    check(view.string == "Hello Zoom ", "word starting with Z after a space")
     clear()
     capital("Z", .right)
     clear()
@@ -435,11 +717,113 @@ func exerciseController() {
     clear()
     let bar = controller.bar
     do {
+        let original = controller.state.settings
+        for web in [false, true] {
+            view.identifier = web ? NSUserInterfaceItemIdentifier("WebEditor") : nil
+            for hand in TypingHand.allCases {
+                clear()
+                controller.state.settings.hand = hand
+                controller.state.settings.caps = .strong
+                controller.state.settings.panels = .adaptive
+                controller.state.normal = true
+                let keys = Composer.keys(for: "do", hand: hand)
+                type(keys)
+                check(controller.state.final == "Do", "short question opener after two-handed input")
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.14))
+                check(bar.visible && bar.buttons.prefix(2).map { $0.title.lowercased() } == ["do", keys],
+                    "short opener and original keys are both reachable")
+                type(" ")
+                check(view.string == "Do ", "Space accepts the question opener")
+                clear()
+                controller.state.normal = true
+                controller.state.settings.caps = .off
+                type(keys + " ")
+                check(view.string == "do ", "detection independent of Caps")
+            }
+            clear()
+            controller.state.settings.hand = .right
+            controller.state.settings.caps = .strong
+            controller.state.normal = true
+            type("oi ")
+            check(view.string == "We ", "another high-confidence mirrored opener")
+            clear()
+            type("this was typed ")
+            view.string = ""
+            view.setSelectedRange(NSRange(location: 0, length: 0))
+            type("ko you ")
+            check(view.string == "Do you ", "empty chat field after two-handed message")
+            clear()
+            type("this was typed ")
+            type("ko")
+            check(view.string.hasSuffix(" ko") && !bar.visible, "protect ordinary typing mid-sentence")
+            tapThumb()
+            check(bar.visible && controller.state.final == "do", "thumb requests a one-hand reading")
+            type(" ")
+            check(view.string.hasSuffix(" do "), "accept a requested reading")
+            for literal in ["ok", "no", "hi", "you", "look", "only", "koala"] {
+                clear()
+                controller.state.normal = true
+                type(literal + " ")
+                check(view.string == literal + " ", "ordinary typing stays literal " + literal)
+            }
+            clear()
+            controller.state.normal = true
+            type("ko")
+            send("", 53)
+            check(view.string == "ko", "Escape keeps the literal opener")
+            clear()
+            controller.state.normal = true
+            type("this is ko")
+            send("", 54, .command, .flagsChanged)
+            check(!send("c", 8, .command), "Command shortcut passes while protecting normal typing")
+            send("", 54, [], .flagsChanged)
+            check(!bar.visible && view.string.hasSuffix(" ko"), "shortcut does not decode a word")
+        }
+        clear()
+        view.identifier = nil
+        controller.state.settings = original
+    }
+    do {
         let file = controller.dictionaryURL
         defer { try? FileManager.default.removeItem(at: file) }
         let oldSettings = controller.state.settings
         controller.state.settings.panels = .full
         check(!send("", 48), "Tab stays native without an active suggestion")
+        func commandStep(_ code: UInt16) {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.055))
+            send("", code, .command, .flagsChanged)
+            send("", code, [], .flagsChanged)
+        }
+        for hand in TypingHand.allCases {
+            controller.state.settings.hand = hand
+            if hand == .right { type("yhi ") }
+            type(Composer.keys(for: hand == .left ? "words" : "acc", hand: hand))
+            let count = controller.state.liveChoices?.words.count ?? 0
+            check(count > 0 && controller.state.canAddWord, "Add word candidates " + hand.rawValue)
+            for _ in 0..<count { commandStep(hand.command) }
+            check(
+                bar.addButton?.title == "Add word" && (bar.addButton as? WordButton)?.showsSpace == true,
+                "Command reaches plus")
+            if let row = bar.addButton?.superview,
+                let image = row.bitmapImageRepForCachingDisplay(in: row.bounds)
+            {
+                row.cacheDisplay(in: row.bounds, to: image)
+                try! image.representation(using: .png, properties: [:])!.write(
+                    to: URL(fileURLWithPath: "build/command-add.png"))
+            }
+            commandStep(hand.command)
+            check(
+                controller.state.liveChoices?.selected == 0 && bar.addButton?.title == "+",
+                "Command wraps to first")
+            for _ in 0..<count { commandStep(hand.command) }
+            let unchanged = view.string
+            check(
+                send(" ", 49) && bar.addButton?.title == "Save ⌘" && view.string == unchanged,
+                "Space opens editor without committing")
+            check(send("", 53) && view.string == unchanged, "Escape from add keeps draft")
+            clear()
+        }
+        controller.state.settings.hand = oldSettings.hand
         type("miu,il")
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.15))
         let draft = view.string
@@ -471,6 +855,92 @@ func exerciseController() {
         check((try? PersonalWords.add("more words", to: file)) == nil, "reject phrases")
         clear(); type("miu,il ")
         check(view.string == "Vercel ", "next use reads the new word")
+        clear()
+        view.string = "we deploy to "
+        view.setSelectedRange(NSRange(location: view.string.utf16.count, length: 0))
+        controller.state.prefix = view.string
+        type("miu,il")
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.15))
+        check(send("", 48), "focus add with context")
+        tapForWord()
+        type("Vercel")
+        if let row = bar.addButton?.superview, let image = row.bitmapImageRepForCachingDisplay(in: row.bounds) {
+            row.cacheDisplay(in: row.bounds, to: image)
+            try! image.representation(using: .png, properties: [:])!.write(
+                to: URL(fileURLWithPath: "build/add-phrase.png"))
+        }
+        tapForWord()
+        let phrase = try! String(contentsOf: file, encoding: .utf8)
+        check(phrase == "Vercel\nwe deploy to Vercel\n", "example automatically saved alongside word")
+        check(
+            try! PersonalWords.add("Vercel", context: "we deploy to", to: file) == phrase,
+            "example deduplicated")
+        let predictions =
+            controller.state.engine.decoder?.invokeMethod("continuations", withArguments: ["we deploy to "])?
+            .toArray() as? [String]
+        check(predictions?.first == "Vercel", "example predicts next word")
+        clear()
+        controller.state.settings.panels = .adaptive
+        for suffix in [".", ",", ";", "/"] {
+            type(",oki" + suffix)
+            check(controller.state.canAddWord, "mirrored ending available " + suffix)
+            clear()
+        }
+        type(",oki.")
+        check(controller.state.hasTerminator, "period provisionally ends code")
+        let original = controller.state.final
+        commandStep(54)
+        check(bar.addButton != nil, "Command shows plus for mirrored X")
+        for _ in 0..<6 where bar.addButton?.title != "Add word" { commandStep(54) }
+        check(bar.addButton?.title == "Add word" && send(" ", 49), "Space opens Add word for X")
+        check(send("", 53), "cancel mirrored word")
+        clear()
+        type(",oki. ")
+        check(view.string == original + " ", "ordinary Space retains punctuation")
+        clear()
+        type(",oki.")
+        commandStep(54)
+        bar.addButton?.performClick(nil)
+        type("Codex")
+        commandStep(54)
+        check(view.string == "Codex", "replace entire draft including X")
+        clear()
+        type(",oki. ")
+        check(view.string == "Codex ", "saved spelling takes precedence over punctuation")
+        clear()
+        type(",oki.. ")
+        check(view.string == "Codex. ", "real punctuation after saved spelling")
+        clear()
+        // Shift-M, Shift-comma shows MC / M<. The mirror picker must
+        // still allow a completely different literal spelling.
+        func typeMC() {
+            check(send("M", 46, .shift) && send("<", 43, .shift), "shifted draft")
+            check(view.string == "MC" && bar.buttons.map { $0.title } == ["MC", "M<"]
+                && bar.addButton?.title == "+", "acronym offers Add word")
+        }
+        typeMC()
+        if let row = bar.addButton?.superview, let image = row.bitmapImageRepForCachingDisplay(in: row.bounds) {
+            row.cacheDisplay(in: row.bounds, to: image)
+            try! image.representation(using: .png, properties: [:])!.write(
+                to: URL(fileURLWithPath: "build/acronym-plus.png"))
+        }
+        bar.addButton?.performClick(nil)
+        check(send("", 53) && view.string == "MC", "cancel preserves acronym")
+        type(" ")
+        check(view.string == "MC ", "plus never changes Space")
+        clear()
+        typeMC()
+        commandStep(54)
+        check(view.string == "M<", "cycle through both capital options")
+        commandStep(54)
+        check(bar.addButton?.title == "Add word" && send(" ", 49), "Command selects plus for acronym")
+        check(send("V", 9, .shift) && send("M", 46, .shift), "enter literal VM")
+        commandStep(54)
+        check(view.string == "VM" && !view.hasMarkedText(), "VM replaces MC")
+        check((try! String(contentsOf: file, encoding: .utf8)).hasSuffix("VM\n"), "save exact acronym")
+        clear()
+        type("mm ")
+        check(view.string == "VM ", "saved VM resolves on its mirrored keys")
         clear()
         try! String(repeating: "a", count: 20000).write(to: file, atomically: true, encoding: .utf8)
         check((try? PersonalWords.add("New", to: file)) == nil, "dictionary limit")
@@ -643,6 +1113,49 @@ func exerciseController() {
     type("s ")
     check(view.string == "hellos ", "preserve prefix with left hand")
     print("Thumb cycling, edit history, stale ranges, corrected prefixes and normal spacing passed")
+    for text in ["https://pu", "foo_pu", "a@pu", "abc123pu", String(repeating: "x", count: 24)] {
+        var draft = Composer()
+        draft.continueWord(before: text, complete: text.count < 24)
+        check(draft.endingStem == nil, "skip non-word boundaries and clipped prefixes")
+    }
+    clear()
+    view.string = "puabc"
+    view.setSelectedRange(NSRange(location: 2, length: 3))
+    type("l")
+    check(controller.state.endingStem == nil, "typing over a selection does not attach a prefix")
+    clear()
+    view.string = "Pu"
+    view.setSelectedRange(NSRange(location: 2, length: 0))
+    type("lhinh")
+    check(controller.state.suggestions?.words.first == "Pushing", "label the whole word in editor case")
+    send("", 53)
+    check(view.string == "Pulhinh", "Escape restores only physical suffix keys")
+    for web in [false, true] {
+        view.identifier = web ? NSUserInterfaceItemIdentifier("WebEditor") : nil
+        for hand in TypingHand.allCases {
+            clear()
+            controller.state.settings.hand = hand
+            view.string = "take on pu"
+            view.setSelectedRange(NSRange(location: 10, length: 0))
+            let keys = Composer.keys(for: "shing", hand: hand)
+            type(String(keys.dropLast()))
+            check(view.string == "take on pushin" && !bar.buttons.contains { $0.title == "shin" },
+                "use the editor prefix for the whole draft")
+            type(String(keys.suffix(1)))
+            check(view.string == "take on pushing" && view.markedRange() == NSRange(location: 10, length: 5)
+                && controller.state.final == "shing", "only mark the new suffix")
+            type(" ")
+            check(view.string == "take on pushing ", "commit a continued word")
+            check(send("", 51) && send("", 51) && view.string == "take on pushin", "reopen the suffix")
+            type(String(keys.suffix(1)) + " ")
+            check(view.string == "take on pushing ", "keep the prefix through repeated Backspace")
+            for _ in 0...keys.count { check(send("", 51), "delete back to the editor prefix") }
+            check(view.string == "take on pu", "stop at the unmarked prefix")
+            type(keys + " ")
+            check(view.string == "take on pushing ", "resume after erasing the entire suffix")
+        }
+    }
+    controller.state.settings.hand = .right
     func editLastLetter() {
         clear()
         view.string = "different model"
@@ -658,6 +1171,10 @@ func exerciseController() {
     check(view.string == "different modes ", "Space keeps the visible suffix")
     editLastLetter()
     check(bar.buttons.map { $0.title } == ["modes", "model"], "the panel labels the two complete words")
+    check(bar.addButton?.title == "+", "suffix picker offers Add word")
+    bar.addButton?.performClick(nil)
+    check(controller.entry.fixedPrefix == "mode" && send("", 53) && view.string == "different modes",
+        "suffix editor keeps the already committed stem")
     check(send("", 51) && view.string == "different mode", "erase only the host suffix")
     type("l")
     check(bar.buttons.map { $0.title } == ["modes", "model"], "repeat host suffix edit")
@@ -764,6 +1281,90 @@ func exerciseController() {
     type(" ")
     check(view.string == "perfe ", "confirm a deliberate shortening")
     clear()
+    for web in [false, true] {
+        view.identifier = web ? NSUserInterfaceItemIdentifier("WebEditor") : nil
+        for (hand, keys, draft) in [(TypingHand.right, "yypoj", "typoj"), (.left, "ttqwf", "typof")] {
+            controller.state.settings.hand = hand
+            type(keys)
+            let before = controller.state.suggestions?.words
+            check(view.string == draft && before?.contains("typo") == true, "readable draft before Space")
+            type(" ")
+            check(view.string == keys + " ", "keep the existing As typed behavior")
+            check(
+                send("", 51) && view.string == draft && view.hasMarkedText(),
+                "first Backspace restores the readable draft")
+            check(
+                controller.state.suggestions?.words == before && bar.visible, "restore choices with the draft")
+            check(send("", 51) && view.string == "typo", "second Backspace removes only the typo")
+            type(" ")
+            check(view.string == "typo ", "accept the repaired spelling")
+            clear()
+            for held in [false, true] {
+                type(keys + " ")
+                check(send("", 51) && view.string == draft, "restore on first tap")
+                check(
+                    send("", 51, repeating: held) && view.string == "typo", "two deletes remove the extra key")
+                check(
+                    send("", 51, repeating: held) && view.string == "typ",
+                    "three deletes leave the visible prefix")
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.10))
+                check(
+                    view.string == "typ" && controller.state.final == "typ",
+                    "refresh never puts a deleted letter back")
+                type(Composer.keys(for: "o", hand: hand) + " ")
+                check(view.string == "typo ", "extend after repeated delete")
+                clear()
+            }
+            type(keys + " ")
+            check(send("", 51), "reopen for choosing a suggestion")
+            send("", 125, .option)
+            type(" ")
+            check(view.string == "typo ", "select a suggestion after reopening")
+            clear()
+        }
+        controller.state.settings.hand = .right
+        type("yypoj")
+        send("", 125, .option)
+        send("", 125, .option)
+        type(" ")
+        check(send("", 51) && view.string == "yypoj", "respect an explicitly selected As typed")
+        clear()
+        type("yypoj ")
+        check(
+            send("", 51) && send("", 53) && view.string == "yypoj", "Escape keeps literal keys after reopening")
+        clear()
+        type("piuji ")
+        check(
+            send("", 51) && send("", 51, repeating: true) && view.string == "perfec", "back into a completion")
+        type("p")
+        check(
+            view.string == "perfecp" && controller.state.final == "perfecp",
+            "an unknown ending cannot unfold the edited word")
+        type(" ")
+        check(view.string == "perfecp ", "Space keeps the edited spelling")
+        check(send("", 51) && send("", 51) && view.string == "perfec", "repair after a second reopen")
+        type("y ")
+        check(view.string == "perfect ", "resume normal recognition on a valid ending")
+        clear()
+        type("ooulk  ")
+        check(view.string == "world " && send("", 51) && send("", 51), "edit a cycled word")
+        type("p")
+        check(
+            view.string == "worlp" && controller.state.final == "worlp",
+            "retain the selected prefix on an ambiguous edit")
+        check(send("", 51), "delete replacement")
+        type("k ")
+        check(view.string == "world ", "pick the exact reading that preserves the edited prefix")
+        clear()
+        type("hiniu;yiop ")
+        check(
+            send("", 51) && send("", 51) && view.string == "generatio",
+            "delete a typo to recover a readable prefix")
+        type("n ")
+        check(view.string == "generation ", "edit a raw fallback into a real word")
+        clear()
+    }
+    view.identifier = nil
     type("piuji,y")
     send("", 51)
     check(send("", 51, repeating: true) && view.string == "perfe", "repeat removes one letter")
@@ -850,6 +1451,28 @@ func exerciseController() {
     type("piuji--hillo ")
     check(view.string == "perfect--hello ", "completion before a double hyphen")
     clear()
+    type("ooulk")
+    tapThumb()
+    check(
+        send("-", 27) && !view.hasMarkedText() && view.string == "world-", "dash commits selection atomically")
+    type("-hillo ")
+    check(view.string == "world--hello ", "dash retains thumb choice and resumes decoding")
+    clear()
+    type("hillo --hillo ")
+    check(view.string == "hello --hello ", "dash after a verified word preserves one-handed typing")
+    clear()
+    type("piuji")
+    check(send("-", 27) && view.string == "perfect-", "dash accepts entire completion in one insertion")
+    clear()
+    let beforeDash = controller.state.settings
+    controller.state.settings = strong
+    type("im ypyinh.")
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.55))
+    check(view.hasMarkedText(), "pause before dash keeps the word editable")
+    type("--")
+    check(view.string == "I'm typing.--", "dash finishes only the current word")
+    clear()
+    controller.state.settings = beforeDash
     type("hillo—hillo ")
     check(view.string == "hello—hello ", "em dash between mirrored words")
     clear()
@@ -1065,7 +1688,7 @@ func exerciseController() {
     check(view.string == "jun,Yion;liy hilloooulk ", "protect mixed case and unrecognized tokens")
     clear()
     let forecast = Forecast()
-    forecast.begin("I think we should ") {}
+    forecast.begin("I think we should ")
     forecast.merge(["puikijy tomorrow"])
     check(!forecast.heads.contains("puikijy"), "reject unknown next words")
     forecast.merge([
@@ -1076,9 +1699,9 @@ func exerciseController() {
     forecast.clear()
     check(forecast.heads.isEmpty, "clear all paths")
     let full = String(repeating: "word ", count: 24)
-    forecast.begin(full, mode: .phrases) {}
+    forecast.begin(full, mode: .phrases)
     forecast.merge(["first second third"])
-    forecast.begin(String((full + "first ").suffix(120)), mode: .phrases) {}
+    forecast.begin(String((full + "first ").suffix(120)), mode: .phrases)
     check(forecast.heads.contains("second"), "continuations survive rolling context limit")
     forecast.clear()
     print("Prediction paths, click, prefix ranking, left-hand silence and recovery passed")
@@ -1203,10 +1826,16 @@ func exerciseController() {
                 row.frame.height == 40 && (width == nil || width == row.frame.width), "stable row while cycling"
             )
             width = row.frame.width
-            if index == 0, let image = row.bitmapImageRepForCachingDisplay(in: row.bounds) {
+            let literal = bar.buttons[3]
+            check(
+                literal.image != nil && literal.toolTip?.contains("As typed · piuji") == true
+                    && literal.accessibilityLabel()?.contains("As typed") == true
+                    && literal.frame.width == (index == 3 ? 61 : 40), "compact keyboard icon stays accessible")
+            if index == 0 || index == 3, let image = row.bitmapImageRepForCachingDisplay(in: row.bounds) {
                 row.cacheDisplay(in: row.bounds, to: image)
                 try? image.representation(using: .png, properties: [:])?.write(
-                    to: URL(fileURLWithPath: "build/choices-" + name + ".png"))
+                    to: URL(fileURLWithPath: "build/choices-" + name + (index == 3 ? "-selected" : "") + ".png")
+                )
             }
         }
         let long = [
@@ -1320,6 +1949,257 @@ func exerciseController() {
     type("hillo ooulk ")
     check(view.string == "hello world ", "return to right hand")
     print("Left-handed composition, shortcuts, next words, punctuation and editing passed")
+    clear()
+    let scratch = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: scratch) }
+    let store = ChoiceStore(settingsURL: scratch.appending(path: "settings.json"))
+    let host = "studio.redducks.ZerkaloTests"
+    do {
+        var prefs = Settings()
+        prefs.rules = [
+            AppRule(id: host, name: "Test", correction: .balanced, prediction: .phrases),
+            AppRule(id: "custom", name: "Custom", correction: .bold, prediction: .off),
+            AppRule(id: "blocked", name: "Blocked", correction: .disabled, prediction: .phrases),
+        ]
+        prefs.rules[0].setLearning(true)
+        let token = prefs.rules[0].learningSession
+        let url = scratch.appending(path: "legacy.json")
+        try! FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+        try! JSONEncoder().encode(prefs).write(to: url)
+        prefs = try! Settings.read(from: url)
+        check(prefs.rules[0].overrides == TypingOverrides(), "matching legacy rules inherit")
+        prefs.correction = .careful
+        prefs.prediction = .off
+        prefs.addRule(id: "new", name: "New")
+        prefs.rules[0].overrides = TypingOverrides(
+            panels: .manual, hand: .left, smartCaps: true, learnedAssistance: false, useThumb: false,
+            undoShift: false, symbolShortcut: false, cycleSpace: false)
+        try! prefs.save(to: url)
+        let custom = Settings.keyboard(for: host, from: url)
+        check(
+            custom.correction == .careful && custom.prediction == .off && custom.typingHand == .left
+                && custom.panels == .manual, "resolved app settings")
+        check(
+            custom.smartCaps == true && !custom.useLearnedCorrections && !custom.useThumb && !custom.undoShift
+                && custom.symbolShortcut == false && !custom.cycleSpace, "app flags")
+        check(
+            prefs.forApp("custom").prediction == .off && prefs.forApp("custom").correction == .bold
+                && prefs.forApp("blocked").correction == .disabled, "preserve exclusions")
+        prefs.rules[0].overrides = TypingOverrides()
+        prefs.correction = .bold
+        prefs.prediction = .phrases
+        prefs.syncRules()
+        check(
+            prefs.rules[0].learningSession == token && prefs.forApp(host).typingHand == .right
+                && prefs.forApp("new").correction == .bold && prefs.forApp("new").prediction == .phrases,
+            "reset preserves session and follows defaults")
+        prefs.rules[0].overrides?.correction = .disabled
+        prefs.syncRules()
+        prefs.rules[0].overrides = TypingOverrides()
+        prefs.syncRules()
+        check(!prefs.rules[0].isLearning && prefs.rules[0].feedbackID != nil, "no silent learning restart")
+    }
+    do {
+        let testStore = ChoiceStore(settingsURL: scratch.appending(path: "fresh-client.json"))
+        var prefs = Settings()
+        prefs.prediction = .off
+        prefs.useLearnedCorrections = false
+        prefs.addRule(id: host, name: "Test")
+        prefs.rules[0].setLearning(true)
+        prefs.rules[0].overrides?.smartCaps = true
+        prefs.addRule(id: "disabled.editor", name: "Disabled")
+        prefs.rules[1].overrides?.correction = .disabled
+        try! prefs.save(to: testStore.settingsURL)
+        let connection = EditorConnection(store: testStore)
+        func typeFirstWord(_ word: String) {
+            for key in Composer.keys(for: word) + " " {
+                let e = NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: 0, context: nil, characters: String(key),
+                    charactersIgnoringModifiers: String(key),
+                    isARepeat: false, keyCode: key == " " ? 49 : 4)!
+                check(connection.handle(e, client: view), "event before activation is handled")
+            }
+        }
+        func accepted() -> Int {
+            ChoiceStore.work.sync {}
+            let data = try! testStore.read(prefs.rules[0].feedbackID!)
+            return data.sessions.first?.totals.accepted ?? 0
+        }
+        view.identifier = NSUserInterfaceItemIdentifier("WebEditor")
+        typeFirstWord("amazing")
+        check(
+            view.string == "Amazing " && accepted() == 1, "first event loads Smart Caps and an opted-in session"
+        )
+        check(connection.session(for: "other.editor")?.feedback == nil, "never transfer permission")
+        check(
+            connection.session(for: "disabled.editor")?.state.settings.correction == .disabled,
+            "honor app exclusion")
+        check(connection.session(for: nil) == nil && connection.current == nil, "unknown clients disconnect")
+        clear()
+        typeFirstWord("okay")
+        check(view.string == "Okay " && accepted() == 2, "late client resolution reconnects")
+        connection.invalidate()
+        prefs.rules[0].setLearning(false)
+        try! prefs.save(to: testStore.settingsURL)
+        clear()
+        typeFirstWord("amazing")
+        check(view.string == "Amazing " && accepted() == 2, "reconnection rechecks consent")
+        connection.invalidate()
+        view.identifier = nil
+        clear()
+        print("Cold start, late editor identity, Smart Caps, session isolation and opt-out passed")
+    }
+    var rule = AppRule(id: host, name: "Test", correction: .balanced, prediction: .off)
+    var config = Settings()
+    config.useLearnedCorrections = false
+    config.panels = .full
+    func configureFeedback() {
+        config.rules = [rule]
+        try! config.save(to: store.settingsURL)
+        controller.state.settings = config.forApp(host)
+        controller.watchChoices(in: host, store: store)
+    }
+    func snapshot() -> ChoiceData {
+        ChoiceStore.work.sync {}
+        return try! store.read(rule.feedbackID!)
+    }
+    configureFeedback()
+    check(controller.feedback == nil, "no default recording")
+    rule.setLearning(true)
+    configureFeedback()
+    check(controller.feedback != nil, "enabled test rule")
+    controller.watchChoices(in: "other.editor", store: store)
+    check(controller.feedback == nil, "editor opt-in is isolated")
+    configureFeedback()
+    type("ooukl"); send("", 125, .option); type(" ")
+    var data = snapshot()
+    check(
+        data.votes.count == 1 && data.sessions.first?.recent.first?.cycles == 1,
+        "choice and timing saved together")
+    check(
+        data.sessions.first?.recent.first?.group.contains("words") == true
+            && data.sessions.first?.totals.accepted == 1,
+        "common group and acceptance")
+    let json = try! String(contentsOf: store.file(rule.feedbackID!), encoding: .utf8)
+    check(!json.contains("ooukl") && !json.contains("raw"), "no literal keys or draft")
+    check(send("", 51) && snapshot().votes.isEmpty, "withdraw sample choice")
+    clear()
+    configureFeedback()
+    let before = snapshot().sessions[0].totals.accepted
+    type("hillo ")
+    type("ooukl")
+    controller.commitComposition(view)
+    let live = snapshot().sessions[0]
+    check(
+        live.totals.accepted == before + 2 && live.recent.first?.steps.last?.action == .commit,
+        "default and host commits show in activity")
+    check(live.votes.isEmpty, "activity alone does not train")
+    clear()
+    var limited = ChoiceSession(id: UUID(), started: Date())
+    for _ in 0..<120 { limited.record(ChoiceTrace(hand: .right, finished: true), replacing: nil) }
+    check(limited.recent.count == 100 && limited.totals.accepted == 120, "bounded activity, full counts")
+    // Older files may still have review metadata. They must retain ordinary
+    // activity when loaded by the word-only keyboard.
+    limited.reviews = [LegacyReviewEvent(outcome: .unchanged)]
+    var legacyData = ChoiceData(sessions: [limited])
+    legacyData = try! JSONDecoder().decode(ChoiceData.self, from: JSONEncoder().encode(legacyData))
+    legacyData.prune(now: ChoiceData.hour + 24)
+    let legacy = legacyData.sessions[0]
+    check(legacy.reviews?.isEmpty == true, "old review metadata expires normally")
+    check(legacy.totals.accepted == 120, "activity survives a round trip")
+    clear()
+    rule.setLearning(true)
+    configureFeedback()
+    type("ooukl ")
+    let first = snapshot().sessions[0]
+    check(
+        first.recent.first?.steps.last?.action == .space && first.recent.first?.group.isEmpty == true,
+        "ordinary accepts appear immediately without text")
+    check(snapshot().votes.isEmpty, "default Space is not evidence")
+    check(send("", 51), "reopen word")
+    send("", 125, .option); type(" ")
+    data = snapshot()
+    check(
+        data.votes.count == 1 && data.sessions.first?.totals.revisited == 1
+            && data.sessions.first?.totals.accepted == 1,
+        "reopening replaces the prior result")
+    check(
+        data.sessions[0].correctionVotes?.values.first == 1
+            && data.sessions[0].recent.first?.resolution == .replaced,
+        "quick correction adds one reversible point")
+    var assisted = Settings()
+    data.apply(to: &assisted)
+    check(
+        assisted.practiceCounts?["Right"]?.readingVotes?.values.first == 2
+            && assisted.activeProfile?.readingVotes?.isEmpty != false, "one correction alone cannot promote")
+    check(
+        send("", 51) && snapshot().votes.isEmpty && snapshot().sessions[0].correctionVotes == nil,
+        "reopen reverses the vote")
+    check(
+        controller.state.suggestions?.words.prefix(2).elementsEqual(["words", "works"]) == true,
+        "put alternate reading before literal")
+    for _ in 0..<5 { send("", 51) }
+    check(
+        snapshot().sessions[0].recent.first?.resolution == .deleted && snapshot().votes.isEmpty,
+        "erased word closes interaction")
+    type("hillo ")
+    send("", 51); type(" ")
+    check(snapshot().sessions[0].recent.first?.resolution == .kept, "kept after reopen")
+    type("ooukl ")
+    send("", 51)
+    type("a")
+    check(snapshot().sessions[0].recent.first?.resolution == .ended, "switch to ordinary typing closes a retry")
+    clear()
+    var timing = ChoiceSession(id: UUID(), started: Date())
+    for ms in [500, 800, 123798] {
+        timing.record(ChoiceTrace(hand: .right, elapsedMS: ms, finished: true), replacing: nil)
+    }
+    check(timing.typicalMS == 650, "recent median excludes long pauses")
+    clear()
+    for _ in 0..<3 {
+        type("ooukl"); send("", 125, .option); type(" "); clear()
+    }
+    check(snapshot().votes.values.first == 3, "three independent choices")
+    configureFeedback()
+    type("ooukl ")
+    check(view.string == "works ", "assistance off preserves ranking")
+    clear()
+    config.useLearnedCorrections = true
+    configureFeedback()
+    type("ooukl ")
+    check(view.string == "words ", "assistance uses local choices on next activation")
+    clear()
+    var expired = snapshot()
+    expired.prune(now: ChoiceData.hour + 24)
+    check(
+        expired.sessions.allSatisfy({ $0.recent.isEmpty && $0.reviews?.isEmpty != false })
+            && !expired.votes.isEmpty, "one day limit")
+    expired.prune(now: ChoiceData.hour + 721)
+    check(expired.votes.isEmpty, "old preferences expire")
+    let prior = snapshot()
+    rule.setLearning(false)
+    config.rules = [rule]
+    try! config.save(to: store.settingsURL)
+    type("ooukl"); send("", 125, .option); type(" ")
+    check(snapshot() == prior, "session cannot write after opt-out")
+    clear()
+    check(prior.sessions.count == 2, "split sessions")
+    let key = prior.votes.keys.first!
+    try! store.change(rule.feedbackID!) { data, _ in data.sessions[0].vote(nil, replacing: key) }
+    configureFeedback()
+    type("ooukl ")
+    check(view.string == "works " && snapshot().votes[key] == 2, "one edit retracts a learned ranking")
+    clear()
+    try! store.change(rule.feedbackID!) { data, _ in data.sessions.removeFirst() }
+    check(snapshot().sessions.count == 1 && snapshot().votes.isEmpty, "delete only selected session")
+    rule.setLearning(true)
+    rule.learningStarted = Date().addingTimeInterval(-86401)
+    configureFeedback()
+    type("ooukl"); send("", 125, .option); type(" ")
+    check(snapshot().sessions.count == 1 && snapshot().votes.isEmpty, "automatic stop")
+    print("Learning sessions, timing, ranking, undo, opt-out, edit, delete and expiry passed")
     print(
         "Native marked text, commit, hand changes, shortcuts, corrections, Escape, selection and deletion passed"
     )

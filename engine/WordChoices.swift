@@ -96,9 +96,21 @@ final class WordButton: NSButton {
         let hint: CGFloat = showsSpace && bounds.width >= 51 ? 21 : 0
         let textRect = NSRect(
             x: 6, y: round((bounds.height - height) / 2), width: bounds.width - 12 - hint, height: height)
-        text.draw(in: textRect)
+        let contentWidth: CGFloat
+        if let image {
+            contentWidth = max(0, min(19, textRect.width))
+            let height = round(contentWidth * image.size.height / image.size.width)
+            let frame = NSRect(
+                x: round(textRect.midX - contentWidth / 2), y: round(bounds.midY - height / 2),
+                width: contentWidth, height: height)
+            image.draw(
+                in: frame, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        } else {
+            contentWidth = min(text.size().width, textRect.width)
+            text.draw(in: textRect)
+        }
         if hint > 0 {
-            let x = round(textRect.midX + min(text.size().width, textRect.width) / 2) + 9
+            let x = round(textRect.midX + contentWidth / 2) + 9
             let y = bounds.midY + (isFlipped ? 3 : -3)
             let edge = y + (isFlipped ? -4 : 4)
             let space = NSBezierPath()
@@ -148,13 +160,21 @@ extension SuggestionSurface {
         owner: AnyObject, choose: Selector
     ) -> SuggestionSurface {
         let w = min(420, width)
-        let row = SuggestionSurface(frame: NSRect(x: 0, y: 0, width: w, height: 40))
-        let prompt = entry.word.isEmpty ? "Type with both hands" : entry.word + "│"
+        let row = SuggestionSurface(
+            frame: NSRect(x: 0, y: 0, width: w, height: entry.example.isEmpty ? 40 : 74))
+        if !entry.example.isEmpty {
+            let title = (entry.includeExample ? "✓  " : "○  ") + "Remember after “" + entry.example + "”   ⇥"
+            let button = row.action(
+                title, x: 5, width: w - 10, primary: false, tag: WordEntry.context, owner: owner,
+                selector: choose, help: "Tab to toggle saving the phrase in Dictionary")
+            button.frame.origin.y = 4
+        }
+        let prompt = entry.spelling.isEmpty ? "Type with both hands" : entry.spelling + "│"
         let field = NSTextField(labelWithString: entry.error.isEmpty ? prompt : entry.error)
         field.font = NSFont.systemFont(ofSize: 13, weight: .medium)
-        field.textColor = entry.word.isEmpty ? Palette.secondary : Palette.ink
+        field.textColor = entry.spelling.isEmpty ? Palette.secondary : Palette.ink
         field.lineBreakMode = .byTruncatingHead
-        field.frame = NSRect(x: 12, y: 11, width: max(1, w - 146), height: 18)
+        field.frame = NSRect(x: 12, y: row.bounds.height - 29, width: max(1, w - 146), height: 18)
         row.addSubview(field)
         row.cancelButton = row.action(
             "Esc", x: w - 129, width: 40, primary: false,
@@ -168,12 +188,13 @@ extension SuggestionSurface {
     static func choices(
         _ model: Suggestions, availableWidth: CGFloat, reviewing: Bool = false,
         targetWord: Int? = nil, owner: AnyObject, choose: Selector, toggle: Selector? = nil,
-        page: Selector? = nil
+        page: Selector? = nil, maximumChoiceWidth: CGFloat = 162
     ) -> SuggestionSurface {
         if let entry = model.entry, entry.phase == .editing {
             return editor(entry, width: availableWidth, owner: owner, choose: choose)
         }
-        let focused = model.entry?.phase == .focused
+        let cycling = model.entry?.phase == .cycling
+        let focused = cycling || model.entry?.phase == .focused
         let addWidth: CGFloat = model.entry == nil ? 0 : focused ? 98 : 31
         let font = NSFont.systemFont(ofSize: 12, weight: .medium)
         let selectedFont = NSFont.systemFont(ofSize: 12, weight: .semibold)
@@ -189,13 +210,16 @@ extension SuggestionSurface {
         let nextPrefix: CGFloat = 45
         // Keep Graphite's click targets stable with the smaller labels.
         let wordMeasure = NSFont.systemFont(ofSize: 14, weight: .semibold)
-        let originalMeasure = NSFont.monospacedSystemFont(ofSize: 13, weight: .medium)
+        let keysIcon = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "As typed")
         func widths(_ words: [String], budget: CGFloat, primary: Bool = false) -> [CGFloat] {
             let natural = words.enumerated().map { offset, word -> CGFloat in
                 let literal = primary && model.page.lowerBound + offset == model.original
-                let face = literal ? originalMeasure : wordMeasure
+                if literal && keysIcon != nil { return 40 }
                 return max(
-                    40, min(162, ceil((word as NSString).size(withAttributes: [.font: face]).width) + 20))
+                    40,
+                    min(
+                        maximumChoiceWidth,
+                        ceil((word as NSString).size(withAttributes: [.font: wordMeasure]).width) + 20))
             }
             let available = budget - gap * CGFloat(max(0, words.count - 1))
             let factor = min(1, available / max(1, natural.reduce(0, +)))
@@ -254,6 +278,9 @@ extension SuggestionSurface {
                         : original ? originalFont : b.chosen ? selectedFont : font,
                     .foregroundColor: color, .paragraphStyle: style,
                 ])
+            if original {
+                b.image = keysIcon?.withSymbolConfiguration(.init(paletteColors: [color]))
+            }
             let name =
                 index < 0
                 ? "Insert " + word : word + (original ? ", original keys" : "") + (b.chosen ? ", selected" : "")
@@ -265,7 +292,7 @@ extension SuggestionSurface {
                     : "Tap ⌘ on your typing side to cycle choices. Space accepts. Esc keeps the original keys."
             b.setAccessibilityLabel(name + (b.targetWord ? ", exercise target" : ""))
             b.setAccessibilityHelp(help)
-            b.toolTip = (original ? model.words[index] : word) + "\n" + help
+            b.toolTip = (original ? "As typed · " + model.words[index] : word) + "\n" + help
             row.addSubview(b)
             row.buttons.append(b)
         }
@@ -307,10 +334,11 @@ extension SuggestionSurface {
         }
         if model.entry != nil {
             row.addButton = row.action(
-                focused ? "Add word ⌘" : "+",
+                cycling ? "Add word" : focused ? "Add word ⌘" : "+",
                 x: size.width - inset - addWidth + 2, width: addWidth - 2, primary: focused,
                 tag: WordEntry.add, owner: owner, selector: choose,
-                help: "Add a word to Dictionary. Press Tab, then tap Command on your typing side.")
+                help: "Cycle to Add word with Command, then press Space. Or click to add a word.")
+            (row.addButton as? WordButton)?.showsSpace = cycling
         }
         if model.allowsDisclosure {
             let control = WordButton(

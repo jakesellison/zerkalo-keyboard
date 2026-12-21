@@ -31,6 +31,10 @@ If you skip a letter inside a word, Balanced and Bold can offer a dictionary mat
 
 ## Shortcuts
 
+When you switch back to one hand at the beginning of a sentence, Zerkalo checks for common short words. For example, `ko` on the right or `dw` on the left can start “Do you”. With Caps off, you get “do”. Press Escape to keep the original keys.
+
+If the keyboard still thinks you’re typing with both hands, tap Command on your typing side while the word is underlined. For two or more keys with alternatives, the first tap reveals the one-handed reading. Tap again to cycle, then press Space to accept.
+
 Tap modifiers on the side you selected. The app receiving text must forward modifier taps.
 
 | Action | Keys |
@@ -48,9 +52,13 @@ Tap modifiers on the side you selected. The app receiving text must forward modi
 
 Backspace removes one visible character at a time. If you shorten **perfect** to **perfe**, Space keeps **perfe**. Choose **perfect** in the refreshed suggestions to restore it. When you hold Backspace, the suggestions return after you stop.
 
+The keyboard icon means **As typed**. Hover over it to see the original keys. If Space saves those keys, press Backspace to return to the draft and its suggestions. For example, on the right, `yypoj` previews as “typoj”. After Space, press Backspace once to see “typoj” again and once more to remove the extra “j”. Press Space to keep “typo”. Escape keeps the original keys.
+
 Two words can differ by just the last letter and still share every key. Try `mokil` with your right hand or `vwdes` with your left. In Adaptive, choose **model** or **modes** by clicking the word or tapping Command on your typing side. Space accepts the highlighted choice. If only the last letter is underlined after Backspace, the keyboard changes just that letter. Editors that don't supply the beginning of the word can show the two letters instead.
 
-If you see a suggestion with a gray ending, Space accepts the entire word. For example, `piuji` can show “perfe” with a gray “ct”. In editors that do not report the cursor position reliably, the suggestion panel shows the choice instead.
+A gray ending completes the word you’re typing. Press Space to accept the entire word or keep typing to change it. For example, `piuji` can show “perfe” with a gray “ct”. In editors that do not report the cursor position reliably, the suggestion panel shows the choice instead.
+
+A separate gray word after Space comes from a matching phrase. Tap Command on your typing side to insert it, or keep typing to ignore it. **Typing → Next words → Off** hides these predictions. Corrections to the current word still work.
 
 ### Capital letters
 
@@ -58,17 +66,35 @@ For a name or sentence, hold Shift for the first key and keep typing normally. Y
 
 For initials, use Shift on each key. The printed letter comes first. Release Shift and tap Command on your typing side to switch to the mirror, then continue with the next letter or press Space. On the right, Shift + Y gives **Y**, and Command switches it to **T**. Option–Down works when the Command shortcut is off.
 
-Turn on **Typing → Smart Caps** to capitalize a standalone “i”, including before an apostrophe in “I’m”. Keep typing to make a longer word such as “is”. Press Escape to keep your original keys. With the right hand, Shift–/ directly after a committed word favors **?** when the editor can confirm the preceding letter. If both choices appear, tap Right Command to choose **Z**. After a space, Shift–/ still starts a word with **Z**. Smart Caps starts off and works independently of learning.
+Set **Typing → Word corrections → Caps** to Standard or Strong to capitalize the start of a document, a new line or a sentence after a period, question mark or exclamation point. Tap Shift to override the initial. Caps also capitalizes standalone “i” and, with Punctuation enabled, expands “im” to “I’m”. Keep typing to make a longer word such as “is”. Press Escape to keep your original keys. With the right hand, Shift–/ directly after a committed word favors **?** when the editor can confirm the preceding letter. If both choices appear, tap Right Command to choose **Z**. After a space, Shift–/ still starts a word with **Z**. Caps starts off and works independently of learning.
+
+With Punctuation enabled, Zerkalo restores omitted apostrophes in clear contractions such as “you’re”, “they’ve” and “doesn’t”. Words such as “its”, “were” and “lets” keep their spelling. Escape restores the keys you pressed.
 
 At the beginning of a word or while spelling capitals, Shift with `;`, `,`, `.` or `/` gives **A**, **C**, **X** or **Z** on the right. Escape restores the original symbols. After an ordinary word these keys still type punctuation.
 
+## Word corrections
+
+Choose **Typing → Word corrections** to set Caps, Punctuation and Typos independently. Standard Caps handles sentence starts and “I”. Strong also recognizes a short “i” or “im” before the keyboard knows which hand you’re using. Standard Punctuation restores clear apostrophes. Strong can turn a period into a question mark for direct questions such as “Where are you.”
+
+With Balanced or Bold corrections, Standard Typos can fix swapped letters when you finish the word. Strong also checks for a missing repeat when two letters share a key. Zerkalo leaves earlier words in place as you type.
+
+When you continue an existing word, Zerkalo checks up to 24 UTF-16 units before the cursor for its beginning. If the editor supplies a complete prefix, suggestions show the whole word. Space replaces only the underlined part. If the editor can’t provide that context, Zerkalo uses the new keys alone.
+
 ## Settings
 
-**Typing** controls corrections, next words, panel visibility and shortcuts. Careful prioritizes exact matches, Balanced handles common mistakes, and Bold allows more repairs. **App rules** overrides these preferences for a chosen editor. Set corrections to Off to bypass the keyboard there.
+**Typing** controls corrections, next words, panel visibility and shortcuts. Careful prioritizes exact matches, Balanced handles common mistakes, and Bold allows more repairs. New apps follow **Typing** automatically.
+
+In **App rules**, click an app’s name to change just its typing hand, corrections, next words, suggestion panel, word corrections, learned assistance or shortcuts. **Default** follows future changes in Typing. **Use defaults** clears all overrides for that app and keeps its history. Turning corrections **Off** bypasses the keyboard there and ends any active learning session.
+
+Every open draft panel includes **+**, even for one letter or an acronym. Click it, or tap Command on your typing side past the last suggestion to **Add word**, then press Space. Type the intended spelling with both hands, such as **VM**, and tap Command or Return to save and replace the draft. Escape cancels. The checked line shows the preceding words that will be saved with it. Press Tab to skip that phrase.
+
+If a final key looks like punctuation, tap Command to reveal the choices. When you’re editing only the end of a word, the existing prefix stays in place. Type just the ending.
 
 **Dictionary** accepts personal words and sample phrases. Names keep their capitalization. A single word on a line sets a default. For words that share keys, put example phrases on separate lines. For example, `lets go` favors “lets” at the start, `okay lets` favors it after “okay”, and `two sets` favors “sets” after “two”. Both readings stay available. Remove the examples to restore the usual ranking. The input menu’s **Edit Personal Words** command opens the same file. See [how learning works](../MODEL.md) and [how to clear saved data](../PRIVACY.md).
 
 **Typing → Suggestion panel** changes how often you see alternatives. Adaptive shows close calls such as “would” and “world”. Always shows the list whenever possible. On demand waits for a tap of Command on your typing side. Editing can still show choices. The setting leaves the Space default unchanged.
+
+**App rules → Learn for 24h** starts a local learning session for one app. Click the remaining time or open **Keyboard → Learning sessions** to inspect what counted, stop the session, change or remove choices, or delete the session. Learn more about [what is stored](../PRIVACY.md).
 
 In **Typing**, turn **Learn from Practice** on to build a profile from Practice. Turn **Learned assistance** off to keep practicing without applying that profile. Standard corrections and personal dictionary entries still work. Choose **Learned patterns → Preview** to see how the same slip affects several example words. The highlighted key marks the slip. A word-specific omission only applies to the word shown. Switch hands in the preview without changing how you type. You can also open this comparison from the learning counter in Free typing.
 

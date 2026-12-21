@@ -5,9 +5,10 @@ import InputMethodKit
 // from the cursor alone, e.g. after a replacement made by the host app.
 struct RecentWord {
     var input: Composer
-    let start: Int
+    var start: Int
     let predicted: Bool
     var priorChoice: Int?
+    var attempt: ChoiceAttempt?
     var text: String { input.final + " " }
     var range: NSRange { NSRange(location: start, length: text.utf16.count) }
 
@@ -27,8 +28,59 @@ struct RecentWord {
 }
 
 extension InputSession {
-    // A committed word can still be adjacent to a new draft. Check only
-    // the preceding character for Shift-/, never retain it.
+    // Remember the boundary before marking the first key, even if the hand
+    // isn't known yet. Composer.formatted keeps two-handed input literal.
+    func prepareSentence(_ client: IMKTextInput, replacingLetter: Bool, continuingWord: Bool = false) {
+        state.sentenceInitial = false
+        // A verified boundary also lets short words resume one-handed typing.
+        guard state.normal || state.settings.caps != .off
+            || (continuingWord && (state.prefix.isEmpty || !recent.isEmpty))
+        else { return }
+        let caret = client.selectedRange()
+        guard caret.location != NSNotFound, caret.location >= 0 else { return }
+        // Typing over a selection starts at its leading edge.
+        prepareBoundary(client, at: caret.location, replacingLetter: replacingLetter,
+            continuingWord: continuingWord && caret.length == 0)
+    }
+
+    func prepareBoundary(_ client: IMKTextInput, at offset: Int, replacingLetter: Bool, continuingWord: Bool = false) {
+        if offset == 0 {
+            // A chat editor can clear its contents without changing focus.
+            if !state.prefix.isEmpty || !recent.isEmpty {
+                state.prefix = ""
+                recent.removeAll()
+                forecast.clear()
+            }
+            state.sentenceInitial = true
+            return
+        }
+        guard !state.afterApostrophe, !replacingLetter || continuingWord else { return }
+        // A host can replace a draft with a new line or an empty chat
+        // paragraph without deactivating this input source.
+        if !state.prefix.isEmpty, let last = recent.last, NSMaxRange(last.range) == offset { return }
+        let count = min(24, offset)
+        let span = NSRange(location: offset - count, length: count)
+        var actual = NSRange(location: NSNotFound, length: 0)
+        guard let text = client.string(from: span, actualRange: &actual),
+            actual == span, text.utf16.count == count
+        else { return }
+        if continuingWord {
+            state.continueWord(before: text, complete: span.location == 0)
+            if state.endingStem != nil {
+                state.prefix = ""
+                recent.removeAll()
+                forecast.clear()
+                return
+            }
+        }
+        guard !replacingLetter, state.normal || state.settings.caps != .off else { return }
+        state.sentenceInitial = Composer.sentenceStart(before: text, complete: span.location == 0)
+        if state.sentenceInitial && !state.prefix.isEmpty {
+            state.prefix = ""
+            recent.removeAll()
+            forecast.clear()
+        }
+    }
     static func followsLetter(_ client: IMKTextInput) -> Bool {
         let caret = client.selectedRange()
         guard caret.length == 0, caret.location != NSNotFound, caret.location > 0 else { return false }
@@ -38,30 +90,17 @@ extension InputSession {
         return text.last?.isLetter == true
     }
 
-    // After a host deletion, ask only for a bounded suffix at the insertion
-    // point. Missing or truncated ranges fall back to single-letter choices.
-    static func editedStem(_ client: IMKTextInput) -> String {
-        let caret = client.selectedRange()
-        guard caret.length == 0, caret.location != NSNotFound, caret.location > 0 else { return "" }
-        let count = min(24, caret.location)
-        let range = NSRange(location: caret.location - count, length: count)
-        var actual = NSRange(location: NSNotFound, length: 0)
-        guard let text = client.string(from: range, actualRange: &actual),
-            actual == range, text.utf16.count == count
-        else { return "" }
-        let stem = text.reversed().prefix { $0.isASCII && $0.isLetter }
-        guard range.location == 0 || stem.count < count else { return "" }
-        return String(stem.reversed())
-    }
-
-    func remember(_ input: Composer, at start: Int, predicted: Bool = false) {
+    func remember(
+        _ input: Composer, at start: Int, predicted: Bool = false, attempt: ChoiceAttempt? = nil
+    ) {
         guard start >= 0, start != NSNotFound, start < Int.max - 1024 else {
             recent.removeAll()
             return
         }
         if let prior = recent.last, NSMaxRange(prior.range) != start { recent.removeAll() }
-        recent.append(RecentWord(input: input, start: start, predicted: predicted))
-        if recent.count > 12 { recent.removeFirst() }
+        recent.append(
+            RecentWord(input: input, start: start, predicted: predicted, attempt: attempt))
+        if recent.count > 24 { recent.removeFirst() }
     }
 
     func undoLast(_ client: IMKTextInput) {
@@ -71,6 +110,8 @@ extension InputSession {
         let old = last.range
         recent.removeLast()
         state = last.input
+        feedback?.draft = last.attempt
+        last.attempt = finishChoice(.undo)
         if let previous = last.priorChoice {
             last.input.choice = previous
             last.priorChoice = nil
@@ -96,9 +137,9 @@ extension InputSession {
         }
         recent.removeLast()
         state = last.input
-        state.choice = state.choice ?? 2
-        state.editBase = state.final
-        state.editingInitial = true
+        feedback?.draft = last.attempt
+        feedback?.track(.reopen, input: state)
+        state.reopenChoices()
         var range = last.range
         if clickedWord {
             // A click committed just the word, so delete its last letter.
@@ -126,6 +167,8 @@ extension InputSession {
         last.priorChoice = last.input.choice ?? 2
         last.input.choice = index + 2
         state = last.input
+        feedback?.draft = last.attempt
+        last.attempt = finishChoice(time == nil ? .click : .cycle)
         _ = state.finish(space: true)
         recent.append(last)
         client.insertText(last.text, replacementRange: old)

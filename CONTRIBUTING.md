@@ -13,6 +13,9 @@ Run commands from the repository root. The native app has no third-party package
 | `make keyboard` | Builds the input method in `build/Zerkalo.app`, runs composition checks and compiles two optional tools |
 | `make test` | Builds both components and runs the portable, native editor, preferences, practice and icon tests |
 | `./build-app.sh --baseline` then `./build-app.sh --regress` | Optional [private comparison](MODEL.md#checking-the-model) using local Guided tests. Keep the baseline outside commits. |
+| `./build-app.sh --regress-sentences` | Compare historical versions of the retired sentence reviewer on the private baseline using the on-device model |
+| `make test-messages` | Run the [private excerpt check](MODEL.md#private-message-excerpts) against the retired reviewer and clean controls |
+| `./build-app.sh --regress-codex` | Check retained Codex learning choices separately, with assistance off |
 | `./build-app.sh --test-omissions` | Checks the experimental missing-key suggestions on synthetic input for both hands |
 | `./build-app.sh --omissions` | Compares missing-key suggestions on the frozen Guided suite and newer tests using earlier training data only |
 | `make site` | Generates the website with Python 3 and Node.js |

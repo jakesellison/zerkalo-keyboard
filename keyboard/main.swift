@@ -5,8 +5,8 @@ import Carbon
 
 @objc(ZerkaloController)
 final class ZerkaloController: IMKInputController {
-    private var session = InputSession()
-    private var engine: Engine { session.state.engine }
+    private let connection = EditorConnection()
+    private var engine: Engine { connection.current?.state.engine ?? Engine.shared }
     override func menu() -> NSMenu! {
         let menu = NSMenu()
         menu.addItem(withTitle: "Open Zerkalo", action: #selector(openLab(_:)), keyEquivalent: "")
@@ -33,25 +33,20 @@ final class ZerkaloController: IMKInputController {
     }
     override func activateServer(_ sender: Any!) {
         super.activateServer(sender)
-        session.forecast.clear()
-        session.cancelDeleteTask()
-        session.stopReview()
-        session.bar.hide()
-        session = InputSession()
         let editor = (sender as? IMKTextInput)?.bundleIdentifier() ?? client()?.bundleIdentifier()
-        session.state.settings = Settings.keyboard(for: editor)
-        (session.state.settings.appearance ?? .system).apply()
-        if editor == "studio.redducks.ZerkaloLab" || editor == "studio.redducks.ZerkaloLab.Private" {
-            session.state.settings.correction = .disabled
-        }
-        engine.reload(force: true)
+        connection.invalidate()
+        if !IsSecureEventInputEnabled() { _ = connection.session(for: editor) }
     }
     override func deactivateServer(_ sender: Any!) {
         commitComposition(sender)
+        connection.invalidate()
         super.deactivateServer(sender)
     }
     override func commitComposition(_ sender: Any!) {
-        session.commitComposition(sender)
+        guard !IsSecureEventInputEnabled(), let editor = (sender as? IMKTextInput)?.bundleIdentifier(),
+            editor == connection.editor
+        else { connection.invalidate(); return }
+        connection.current?.commitComposition(sender)
     }
     override func recognizedEvents(_ sender: Any!) -> Int {
         Int(
@@ -59,7 +54,50 @@ final class ZerkaloController: IMKInputController {
                 .rawValue)
     }
     override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
-        session.handle(event, client: sender)
+        connection.handle(event, client: sender)
+    }
+}
+
+// IMK can deliver an event on a newly registered input source before the
+// usual activation callback. Resolve the actual client before processing it.
+// Never carry a draft or a learning permission across an app boundary.
+final class EditorConnection {
+    private let store: ChoiceStore
+    private(set) var current: InputSession?
+    private(set) var editor: String?
+    init(store: ChoiceStore = .shared) { self.store = store }
+
+    func invalidate() {
+        current?.forecast.clear()
+        current?.cancelDeleteTask()
+        current?.stopReview()
+        current?.bar.hide()
+        current = nil
+        editor = nil
+    }
+
+    func session(for id: String?) -> InputSession? {
+        guard let id, !id.isEmpty else { invalidate(); return nil }
+        if let current, editor == id { return current }
+        invalidate()
+        let session = InputSession()
+        session.state.settings = Settings.keyboard(for: id, from: store.settingsURL)
+        if id == "studio.redducks.ZerkaloLab" || id == "studio.redducks.ZerkaloLab.Private" {
+            session.state.settings.correction = .disabled
+        }
+        (session.state.settings.appearance ?? .system).apply()
+        session.watchChoices(in: id, store: store)
+        session.state.engine.reload(force: true)
+        editor = id
+        current = session
+        return session
+    }
+
+    func handle(_ event: NSEvent?, client sender: Any?) -> Bool {
+        guard let event, let client = sender as? IMKTextInput, !IsSecureEventInputEnabled()
+        else { invalidate(); return false }
+        guard let active = session(for: client.bundleIdentifier()) else { return false }
+        return active.handle(event, client: client)
     }
 }
 
@@ -93,11 +131,14 @@ final class InputSession {
         guard var current = pad else { return }
         // Commit the displayed choice and mark in a single replacement.
         // A literal number never enters the spelling or prediction engine.
+        if !state.raw.isEmpty { state.prepareWordCommit() }
         let text = state.raw.isEmpty ? "" : state.final
-        afterWordMark = (!text.isEmpty || clicked) && !state.normal && value.first?.isPunctuation == true
-        state = state.afterMark(value)
-        clicked = false
+        let next = state.afterMark(value)
+        if !text.isEmpty && c.bundleIdentifier() == feedback?.rule.id { _ = finishChoice(.punctuation) }
         recent.removeAll()
+        afterWordMark = (!text.isEmpty || clicked) && !state.normal && value.first?.isPunctuation == true
+        state = next
+        clicked = false
         let wasSymbols = current.page != 0
         let more = current.keepOpen(after: value)
         pad = more ? current : nil
@@ -140,8 +181,9 @@ final class InputSession {
         bar.hide()
         return nil
     }
+    var feedback: ChoiceFeedback?
     var state = Composer()
-    private var entry = WordEntry()
+    private(set) var entry = WordEntry()
     #if CONTROLLER_TEST
         var dictionaryURL = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     #else
@@ -160,11 +202,13 @@ final class InputSession {
         case .cancel:
             entry = WordEntry()
         case .redraw:
-            break
+            entry.fixedPrefix = state.endingStem ?? ""
+            entry.offerContext(state.prefix)
         case .save:
             do {
-                let text = try PersonalWords.add(entry.word, to: dictionaryURL)
+                let text = try PersonalWords.add(entry.spelling, context: entry.savedContext, to: dictionaryURL)
                 state.engine.applyVocabulary(text)
+                feedback?.close(.dictionary)
                 state.choosePersonalWord(entry.word)
                 entry = WordEntry()
                 bar.hide()
@@ -223,7 +267,8 @@ final class InputSession {
             state.restoreChoices()
             showChoices(
                 c,
-                immediate: state.editBase != nil || state.choice != nil || state.choosingCapital
+                immediate: state.revealed || state.editBase != nil || state.choice != nil
+                    || state.choosingCapital
                     || state.endingStem != nil)
         }
     }
@@ -253,11 +298,16 @@ final class InputSession {
                 self.performEntry(action, c)
                 return
             }
+            if index == WordEntry.context {
+                self.entry.includeExample.toggle()
+                self.performEntry(.redraw, c)
+                return
+            }
             if index == WordEntry.cancel { self.performEntry(.cancel, c); return }
             guard model.words.indices.contains(index) else { return }
             if self.state.suggestions == nil && index == 0 {
                 self.entry = WordEntry()
-                self.flush(c, exact: true)
+                self.flush(c, exact: self.state.final == self.state.originalKeys, acceptCompletion: true)
                 self.state.literal = true
                 return
             }
@@ -268,7 +318,8 @@ final class InputSession {
                 return
             }
             self.bar.hide()
-            self.remember(self.state, at: c.markedRange().location)
+            let attempt = self.finishChoice(.click)
+            self.remember(self.state, at: c.markedRange().location, attempt: attempt)
             let word = self.state.finish(space: true)
             c.insertText(word, replacementRange: self.noRange)
             self.clicked = true
@@ -279,14 +330,25 @@ final class InputSession {
         bar.hide()
         let active = !state.raw.isEmpty
         if active && space {
-            remember(state, at: c.markedRange().location)
+            state.prepareWordCommit()
+            let attempt = finishChoice(.space)
+            remember(state, at: c.markedRange().location, attempt: attempt)
         } else if !space {
+            if active && acceptCompletion && !exact { state.prepareWordCommit() }
+            if active && !exact && c.bundleIdentifier() == feedback?.rule.id {
+                _ = finishChoice(acceptCompletion ? .punctuation : .commit)
+            }
+            feedback?.close(.ended)
             recent.removeAll()
         }
         let text = state.finish(space: space, exact: exact, acceptCompletion: acceptCompletion)
         if active { c.insertText(text + (space ? " " : ""), replacementRange: noRange) }
     }
     func commitComposition(_ sender: Any!) {
+        endComposition(committingTo: sender as? IMKTextInput)
+    }
+
+    private func endComposition(committingTo client: IMKTextInput?) {
         entry = WordEntry()
         afterDeletion = false
         afterWordMark = false
@@ -294,23 +356,40 @@ final class InputSession {
         forecast.clear()
         cancelDeleteTask()
         clicked = false; stopReview(); recent.removeAll()
-        if let client = sender as? IMKTextInput { flush(client) } else { bar.hide() }
-        state = Composer(settings: state.settings); thumb = nil; shiftTap = nil
+        if let client {
+            flush(client)
+        } else {
+            feedback?.close(.ended)
+            bar.hide()
+        }
+        state = Composer(settings: state.settings); thumb = nil; shiftTap = nil; thumbWord = nil
     }
+
+    // A chat editor can clear a field without a key event or IMK callback.
+    // Check before literal pass-through, Space or Backspace. Chromium can
+    // report length zero throughout a live edit, so never use length alone.
+    private func discardDetachedDraft(_ client: IMKTextInput) {
+        guard state.literal || !state.raw.isEmpty || !recent.isEmpty || !state.prefix.isEmpty,
+            client.selectedRange().location == 0
+        else { return }
+        let marked = client.markedRange()
+        guard marked.location == NSNotFound || marked.length == 0 else { return }
+        endComposition(committingTo: nil)
+    }
+
     func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
         guard let e = event, let c = sender as? IMKTextInput else { return false }
+        if state.settings.correction == .disabled { feedback = nil; return false }
+        if let feedback, c.bundleIdentifier() != feedback.rule.id { self.feedback = nil }
+        if IsSecureEventInputEnabled() {
+            feedback = nil
+            endComposition(committingTo: nil)
+            return false
+        }
+        if e.type == .keyDown { discardDetachedDraft(c) }
         let followsWord = afterWordMark || clicked
         let replacingLetter = afterDeletion
         if e.type == .keyDown { afterWordMark = false; afterDeletion = false }
-        if state.settings.correction == .disabled { return false }
-        if IsSecureEventInputEnabled() {
-            entry = WordEntry()
-            afterDeletion = false
-            afterWordMark = false
-            pad = nil; padShortcut = PadShortcut(); forecast.clear(); cancelDeleteTask(); clicked = false;
-            stopReview(); recent.removeAll(); bar.hide(); state = Composer(settings: state.settings);
-            thumb = nil; shiftTap = nil; return false
-        }
         if entry.active && !bar.visible { entry = WordEntry() }
         if let action = entry.handle(
             e, hand: state.settings.typingHand,
@@ -323,7 +402,9 @@ final class InputSession {
         if state.settings.undoShift && e.type == .flagsChanged && e.keyCode == state.settings.typingHand.shift {
             thumb = nil
             let flags = e.modifierFlags.intersection([.shift, .command, .option, .control, .function])
-            if flags == [.shift], reviewing || (!state.raw.isEmpty && !state.normal && !state.literal) {
+            if flags == [.shift],
+                reviewing || (!state.raw.isEmpty && !state.normal && !state.literal)
+            {
                 shiftTap = e.timestamp
             } else {
                 if flags.isEmpty, let start = shiftTap, (0..<0.6).contains(e.timestamp - start),
@@ -348,7 +429,8 @@ final class InputSession {
             // A second tap at the end of a prediction chain must never rewrite
             // the last word. Preserve correction cycling on manually typed words.
             let retry = reviewing && forecast.heads.isEmpty && recent.last?.predicted == false
-            if state.settings.useThumb && e.keyCode == state.settings.typingHand.command && !state.normal
+            if state.settings.useThumb && e.keyCode == state.settings.typingHand.command
+                && (!state.normal || (!state.literal && state.raw.count >= 2))
                 && (!state.raw.isEmpty || displayedNext != nil || retry)
             {
                 let flags = e.modifierFlags.intersection([.command, .option, .control, .shift, .function])
@@ -376,15 +458,23 @@ final class InputSession {
                             } else if !advancePrevious(c, at: e.timestamp) {
                                 stopReview()
                             }
+                        } else if state.normal {
+                            // Only a bare tap requests decoding. Command shortcuts
+                            // cancel the pending tap on keyDown as usual.
+                            state.reconsiderHand(requested: true)
+                            if !state.normal { display(c) }
                         } else if !state.raw.isEmpty {
                             if !bar.visible
                                 && ((state.suggestions != nil && state.presentation == .hidden)
                                     || (state.suggestions == nil && state.canAddWord))
                             {
+                                feedback?.track(.reveal, input: state)
                                 state.revealed = true
                                 showChoices(c, immediate: true)
+                            } else if state.canAddWord && entry.focusAfterLast(state.liveChoices) {
+                                performEntry(.redraw, c)
                             } else {
-                                state.cycle()
+                                cycleChoice()
                                 display(c)
                             }
                         }
@@ -447,19 +537,21 @@ final class InputSession {
         }
         if flags.contains(.option) && !e.insertsTypographicMark {
             if e.keyCode == 125 && !state.normal && !state.raw.isEmpty {
-                state.cycle(); display(c); return true
+                cycleChoice(); display(c); return true
             }
             commitComposition(sender); return false
         }
         if e.keyCode == 125 && bar.visible && !flags.contains(.shift) {
-            state.cycle(); display(c); return true
+            cycleChoice(); display(c); return true
         }
         switch e.keyCode {
         case 49:
             let active = !state.raw.isEmpty
             if active {
                 flush(c, space: true)
-                if !e.isARepeat && !flags.contains(.shift) { offerReview(c, at: e.timestamp) }
+                if !e.isARepeat && !flags.contains(.shift) {
+                    offerReview(c, at: e.timestamp)
+                }
             } else {
                 forecast.clear(); recent.removeAll();
                 state = Composer(settings: state.settings, normal: state.normal)
@@ -477,9 +569,12 @@ final class InputSession {
                 state = Composer(settings: state.settings, literal: state.literal, normal: state.normal);
                 return false
             }
+            if feedback?.draft?.selected == true { feedback?.track(.revise, input: state) }
+            feedback?.draft?.quickRetry = false
             let editingSuffix = state.endingStem != nil
             state.back()
             if state.raw.isEmpty {
+                feedback?.close(.deleted)
                 afterDeletion = editingSuffix && !flags.contains(.shift)
                 bar.hide()
                 c.setMarkedText("", selectionRange: NSRange(location: 0, length: 0), replacementRange: noRange)
@@ -490,6 +585,7 @@ final class InputSession {
         case 53:
             guard !state.raw.isEmpty else { return false }
             forecast.clear()
+            _ = finishChoice(.original)
             flush(c, exact: true); state.literal = true; return true
         default: break
         }
@@ -498,8 +594,12 @@ final class InputSession {
         }
         if let key = state.capitalKey(e) {
             let adjacent =
-                key == "/" && state.settings.smartCaps == true && state.raw.isEmpty
+                key == "/" && state.settings.caps != .off && state.raw.isEmpty
                 && (followsWord || (state.prefix.isEmpty && Self.followsLetter(c)))
+            if state.raw.isEmpty {
+                prepareSentence(c, replacingLetter: replacingLetter)
+                feedback?.begin(state)
+            }
             state.appendCapital(key, followsWord: adjacent)
             display(c)
             return true
@@ -521,17 +621,43 @@ final class InputSession {
         }
         guard state.settings.typingHand.handles(ch) else {
             forecast.clear()
-            // Keep an entire punctuation run in the editor so it can apply
-            // smart dashes and quotes. A standalone --option stays literal.
+            // Commit the selected spelling and first hyphen as one replacement.
+            // Passing the same key through can make the host finalize the
+            // shorter marked preview. Leave the second hyphen to smart dashes.
+            if str == "-", !state.raw.isEmpty, !state.literal,
+                !state.normal || state.choice != nil || state.final != state.raw
+            {
+                bar.hide()
+                state.prepareWordCommit()
+                let word = state.final
+                _ = finishChoice(.punctuation)
+                state = state.afterMark(str)
+                recent.removeAll()
+                afterWordMark = true
+                c.insertText(word + str, replacementRange: noRange)
+                return true
+            }
+            // Pass quotes and the rest of a punctuation run to the editor.
+            // A standalone --option stays literal.
             if !state.normal && ch.isPunctuation && !"@#_".contains(ch) {
                 if !state.raw.isEmpty && !state.literal {
                     let next = state.afterMark(str)
+                    let question = str == "." && state.endsDirectQuestion
                     flush(c, acceptCompletion: true)
                     state = next
                     afterWordMark = true
+                    if question {
+                        c.insertText("?", replacementRange: noRange)
+                        return true
+                    }
                     return false
                 }
-                if followsWord && state.raw.isEmpty {
+                // A dash separated by a space can follow one of our words.
+                // Preserve literal --flags at the beginning of a field.
+                let spacedDash =
+                    str == "-" && state.raw.isEmpty && state.oneHand
+                    && recent.last?.matches(c) == true
+                if (followsWord || spacedDash) && state.raw.isEmpty {
                     state = Composer(settings: state.settings, oneHand: true)
                     afterWordMark = true
                     return false
@@ -550,20 +676,44 @@ final class InputSession {
         }
         if state.literal { return false }
         if state.raw.count >= 48 { flush(c, exact: true); state.literal = true; return false }
+        if feedback?.draft?.selected == true { feedback?.track(.revise, input: state) }
+        if state.raw.isEmpty {
+            prepareSentence(c, replacingLetter: replacingLetter, continuingWord: !state.normal)
+            feedback?.begin(state)
+        } else {
+            feedback?.draft?.quickRetry = false
+        }
+        // Some web editors expose the previous selection until the first
+        // mark. Recheck once before decoding the next letter, never guessing
+        // that a missing range means a new sentence.
+        if state.raw.count == 1, !state.sentenceInitial, state.prefix.isEmpty,
+            state.editBase == nil, state.endingStem == nil, !state.afterApostrophe,
+            state.settings.caps != .off || state.normal
+        {
+            let mark = c.markedRange()
+            if mark.location >= 0, mark.location < Int.max - 1024, mark.length == state.shown.utf16.count {
+                prepareBoundary(c, at: mark.location, replacingLetter: false)
+            }
+        }
         state.append(str)
-        if replacingLetter, !state.normal, state.raw.count == 1, ch.isLetter {
-            state.offerEndings(after: Self.editedStem(c))
+        if state.normal { state.reconsiderHand(requested: false) }
+        if replacingLetter, !state.normal, state.endingStem == nil, state.raw.count == 1, ch.isLetter {
+            state.offerEndings(after: "")
         }
         if state.normal, state.raw.count >= 4, state.engine.unknown(state.raw),
             state.final != state.raw || (state.raw.count >= 6 && state.readings.count > 3)
         {
+            // Check before switching modes. Sentence case can make a raw
+            // fallback look different from the physical keys afterwards.
+            let needsDecode = state.final == state.raw
             state.prefix = ""
             state.normal = false
             state.oneHand = true
-            if state.final == state.raw { state.reevaluate() }
+            if needsDecode { state.reevaluate() }
         }
         if forecast.context == state.prefix { state.consider(forecast.heads) }
-        display(c); return true
+        display(c)
+        return true
     }
 }
 

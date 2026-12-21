@@ -14,17 +14,10 @@ struct WelcomeLesson {
     var complete: Bool { position == keys.count }
     var next: String? { complete ? nil : keys[position] }
     var instruction: String {
-        if complete { return "Space accepts the word. Try another in Practice." }
-        if missed {
-            return next == " " ? "Press Space to finish." : "Try " + (next ?? "").uppercased() + " next."
-        }
-        if next == " " { return "Press Space to accept “hello”." }
-        if position == 0 { return "Each key can type two letters." }
-        let letter = String(Array(Self.word)[position]).uppercased()
-        let key = keys[position].uppercased()
-        if key != letter { return "Press \(key) for its mirror, \(letter)." }
-        if keys[position] == keys[position - 1] { return "Press \(key) again for the second \(letter)." }
-        return "Press \(key) for \(letter)."
+        if complete { return "Word accepted" }
+        if next == " " { return "Space to accept" }
+        if missed { return "Try " + (next ?? "").uppercased() + " again" }
+        return "One key, two letters"
     }
 
     mutating func press(_ key: String) {
@@ -43,6 +36,25 @@ struct WelcomeView: View {
     let lesson: WelcomeLesson
     @Environment(\.accessibilityReduceMotion) private var reduced
     @FocusState private var focused: Bool
+
+    private func lessonKey(_ key: String, at index: Int) -> some View {
+        let active = index == lesson.position
+        let label = key == " " ? "Space" : key.uppercased()
+        let hint: String = key == " " ? "Accept hello" : "Types " + String(Array(WelcomeLesson.word)[index])
+        return Button {
+            m.welcome?.press(key)
+            focused = true
+        } label: {
+            Text(label).font(.system(size: 14, weight: .medium))
+                .frame(width: key == " " ? 78 : 40, height: 38)
+                .foregroundStyle(active ? canvas : (index < lesson.position ? muted : ink))
+                .background(active ? ink : keySurface, in: RoundedRectangle(cornerRadius: 7))
+                .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(keyRim))
+        }.buttonStyle(.plain).disabled(lesson.complete)
+            .settingsTarget("welcome-key-" + String(index))
+            .accessibilityLabel(active ? "Next key, " + label : label)
+            .accessibilityHint(hint)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -81,23 +93,30 @@ struct WelcomeView: View {
                     .accessibilityLabel(lesson.complete ? "Hello accepted" : "Type hello")
                 HStack(spacing: 6) {
                     ForEach(Array(lesson.keys.enumerated()), id: \.offset) { i, key in
-                        let active = i == lesson.position
-                        let label = key == " " ? "Space" : key.uppercased()
-                        Button {
-                            m.welcome?.press(key)
-                            focused = true
-                        } label: {
-                            Text(label).font(.system(size: 14, weight: .medium))
-                                .frame(width: key == " " ? 78 : 40, height: 38)
-                                .foregroundStyle(active ? canvas : (i < lesson.position ? muted : ink))
-                                .background(active ? ink : keySurface, in: RoundedRectangle(cornerRadius: 7))
-                                .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(keyRim))
-                        }.buttonStyle(.plain).disabled(lesson.complete)
-                            .settingsTarget("welcome-key-" + String(i))
-                            .accessibilityLabel(active ? "Next key, " + label : label)
+                        lessonKey(key, at: i)
                     }
                 }
-                Text(lesson.instruction).foregroundStyle(lesson.missed ? coral : muted)
+                HStack(spacing: 7) {
+                    if let key = lesson.next, key != " ", !lesson.missed {
+                        ShortcutKey(key.uppercased())
+                        Image(systemName: "arrow.right").font(.system(size: 10))
+                        let letter = String(Array(WelcomeLesson.word)[lesson.position])
+                        ForEach([key, Composer.keys(for: key, hand: lesson.hand.other)], id: \.self) { value in
+                            Text(value).mono(15).foregroundStyle(value == letter ? ink : muted)
+                                .underline(value == letter)
+                        }
+                    } else {
+                        Text(lesson.instruction).foregroundStyle(lesson.missed ? coral : muted)
+                    }
+                }.frame(height: 20).accessibilityElement(children: .ignore)
+                    .accessibilityLabel(
+                        lesson.next.map {
+                            $0 == " " || lesson.missed
+                                ? lesson.instruction
+                                : "Press " + $0.uppercased() + " for "
+                                    + String(Array(WelcomeLesson.word)[lesson.position])
+                        } ?? lesson.instruction
+                    )
                     .accessibilityAddTraits(.updatesFrequently)
             }
             .frame(maxWidth: .infinity).frame(height: 174)
@@ -107,7 +126,7 @@ struct WelcomeView: View {
             .animation(reduced ? nil : .easeOut(duration: 0.13), value: lesson.position)
             HStack(spacing: 6) {
                 Image(systemName: "lock").accessibilityHidden(true)
-                Text("Your typing stays on this Mac. This example isn’t saved.")
+                Text("On this Mac only. This example isn’t saved.")
             }.caption()
             Divider().padding(.vertical, 18)
             HStack {

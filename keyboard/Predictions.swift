@@ -1,7 +1,6 @@
 import Cocoa
 import Carbon
 import InputMethodKit
-import FoundationModels
 
 extension InputSession {
     // Read the actual visible target on both press and release. Predictions
@@ -17,7 +16,7 @@ extension InputSession {
         nextExpiry = nil
         nextPreview.hide()
         guard state.settings.prediction != .off, !state.normal, state.oneHand, !state.prefix.isEmpty,
-            let last = recent.last
+            !recent.isEmpty
         else { forecast.clear(); return }
         let prefix = state.prefix
         // Keep the gray word available after the correction bar times out.
@@ -28,18 +27,8 @@ extension InputSession {
         nextExpiry = expire
         DispatchQueue.main.asyncAfter(deadline: .now() + 12, execute: expire)
         forecast.hand = state.settings.typingHand
-        forecast.begin(prefix, mode: state.settings.prediction) { [weak self] in
-            guard let self, self.state.prefix == prefix, !self.state.normal, !self.state.literal,
-                self.recent.last?.start == last.start
-            else { return }
-            if self.state.raw.isEmpty {
-                self.showNext(client)
-                if self.reviewing { self.renderReview(client, immediate: true) }
-            } else if self.state.choice == nil && !self.state.editingInitial {
-                self.state.consider(self.forecast.heads, late: true)
-                self.showChoices(client, immediate: false)
-            }
-        }
+        state.engine.usePractice(state.settings.activeProfile)
+        forecast.begin(prefix, mode: state.settings.prediction)
         showNext(client)
     }
 
@@ -63,10 +52,12 @@ extension InputSession {
             return
         }
         stopReview()
+        if client.bundleIdentifier() == feedback?.rule.id { feedback?.begin(state) }
         state.append(state.physicalKeys(word))
         if !state.readings.dropFirst(2).contains(word) { state.readings.append(word) }
         state.choice = state.readings[2...].firstIndex(of: word)
-        remember(state, at: NSMaxRange(previous.range), predicted: true)
+        let attempt = finishChoice(.prediction)
+        remember(state, at: NSMaxRange(previous.range), predicted: true, attempt: attempt)
         let text = state.finish(space: true)
         client.insertText(text + " ", replacementRange: noRange)
         offerReview(client, at: ProcessInfo.processInfo.systemUptime, immediate: true)

@@ -135,7 +135,7 @@ struct SetupView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(m.keyboard == .active ? "Zerkalo is active" : "Use Zerkalo in other apps").font(
                         .system(size: 18, weight: .semibold))
-                    Text("Use either hand on a US QWERTY keyboard.").foregroundStyle(muted)
+                    Text("US QWERTY").foregroundStyle(muted)
                 }
             }
             if m.keyboard == .update {
@@ -144,7 +144,7 @@ struct SetupView: View {
                 )
             } else if m.keyboard == .missing && bundled {
                 Text(
-                    "Install the keyboard for your Mac account. You choose when to turn it on in Keyboard Settings."
+                    "After installation, enable Zerkalo in Keyboard Settings."
                 )
             } else if m.keyboard == .missing {
                 Text(
@@ -152,7 +152,7 @@ struct SetupView: View {
                 )
             } else if m.keyboard == .unregistered {
                 Text(
-                    "macOS hasn’t found the keyboard yet. Click Register Keyboard to make it available in Keyboard Settings."
+                    "Register Zerkalo to show it in Keyboard Settings."
                 )
             } else {
                 if !m.keyboard.enabled {
@@ -164,12 +164,12 @@ struct SetupView: View {
                 if m.keyboard != .active {
                     step(
                         m.keyboard.enabled ? "1" : "3",
-                        "Choose Zerkalo from the input menu in the menu bar. Keep your usual keyboard available to switch back."
+                        "Choose Zerkalo from the menu bar’s input menu. Keep your usual keyboard for switching back."
                     )
                 }
                 HStack(spacing: 10) {
                     Text("TextEdit").foregroundStyle(muted)
-                    Text(sample).mono()
+                    KeySequence(keys: sample, progress: 0)
                     Image(systemName: "space")
                     Image(systemName: "arrow.right").foregroundStyle(muted)
                     Text("hello").fontWeight(.semibold)

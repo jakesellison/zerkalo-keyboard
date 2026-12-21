@@ -83,8 +83,7 @@ struct SavedTest: Identifiable {
             })?.speed
         else { return nil }
         let delta = speed - previous
-        if delta == 0 { return "Same speed as your last run on this passage" }
-        return "\(delta>0 ? "+":"")\(delta) WPM since your last run on this passage"
+        return "\(delta>0 ? "+":"")\(delta) WPM vs. last run on this passage"
     }
 }
 
@@ -210,6 +209,17 @@ struct ArchivePage: View {
         period = next
         page = 0
     }
+    private func score(_ label: String, _ percent: Double?) -> some View {
+        VStack(spacing: 5) {
+            Text(label).foregroundStyle(ink)
+            if let percent, percent.isFinite {
+                Capsule().fill(softFill).frame(width: 54, height: 3)
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(muted).frame(width: 54 * min(1, max(0, percent / 100)))
+                    }.accessibilityHidden(true)
+            }
+        }
+    }
     @ViewBuilder private func archive(_ tests: [SavedTest]) -> some View {
         let data = HistorySelection(tests, query: query, period: period, page: page)
         HStack(spacing: 10) {
@@ -248,7 +258,7 @@ struct ArchivePage: View {
         }
         if !data.rows.isEmpty {
             HStack {
-                Text("Saved tests").font(.headline)
+                Text("Tests").font(.headline)
                 Spacer()
                 Pager(slice: data.page, page: $page)
             }.id("history-list")
@@ -273,14 +283,18 @@ struct ArchivePage: View {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(item.details.passage).lineLimit(1).foregroundStyle(ink)
                                 Text(
-                                    item.details.completedAt.formatted(date: .abbreviated, time: .shortened)
-                                        + "   ·   \(item.count) \(item.count==1 ? "word":"words")"
-                                ).caption()
+                                    item.details.completedAt,
+                                    format: .dateTime.month(.abbreviated).day().year().hour().minute()
+                                )
+                                .caption().help("\(item.count) \(item.count == 1 ? "word" : "words")")
                             }.frame(maxWidth: .infinity, alignment: .leading)
                             Text(item.details.wpm).frame(width: 48).foregroundStyle(ink)
-                            Text(item.details.accuracy).frame(width: 96).foregroundStyle(ink)
-                            Text(item.details.keyScore?.label ?? "—").frame(width: 90).foregroundStyle(ink)
-                                .help(item.details.keyScore?.help ?? "No guided keys recorded")
+                            score(item.details.accuracy, Double(item.details.accuracy.dropLast())).frame(
+                                width: 96)
+                            score(item.details.keyScore?.label ?? "—", item.details.keyScore?.percent).frame(
+                                width: 90
+                            )
+                            .help(item.details.keyScore?.help ?? "No guided keys recorded")
                             Image(systemName: "chevron.right").frame(width: 16)
                         }.monospacedDigit().padding(10).contentShape(Rectangle())
                     }.buttonStyle(QuietButton())

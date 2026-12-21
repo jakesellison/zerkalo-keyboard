@@ -36,7 +36,33 @@ extension Prediction: SettingOption {
         switch self {
         case .off: "Stop suggesting the next word after Space."
         case .phrases: "Suggest the next word from familiar phrases."
-        case .smart: "Use phrases and Apple’s on-device model when available."
+        }
+    }
+}
+extension Caps: SettingOption {
+    var explanation: String {
+        switch self {
+        case .off: "Keep the case you type."
+        case .standard: "Capitalize sentence starts and “I”."
+        case .strong: "Also capitalize “I” before hand detection finishes."
+        }
+    }
+}
+extension Punctuation: SettingOption {
+    var explanation: String {
+        switch self {
+        case .off: "Keep your punctuation."
+        case .standard: "Restore missing apostrophes in clear contractions."
+        case .strong: "Also turn a final period into a question mark for direct questions."
+        }
+    }
+}
+extension Typos: SettingOption {
+    var explanation: String {
+        switch self {
+        case .off: "Skip extra checks for swapped and repeated keys."
+        case .standard: "Fix clear letter swaps when you finish a word."
+        case .strong: "Also check for missed double presses on shared keys."
         }
     }
 }

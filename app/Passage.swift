@@ -33,12 +33,12 @@ struct Passage: Equatable {
         let draft = m.composer
         let target = m.target
         let shown = m.visibleDraft
-        let display = draft.presentation
+        let display = m.entry.active ? Composer.Presentation.full : draft.presentation
         var visible =
-            running && m.pad == nil && !draft.hasTerminator && display != .hidden
-            ? (guided ? draft.suggestions : draft.liveChoices) : nil
+            running && m.pad == nil && (!draft.hasTerminator || draft.revealed || m.entry.active) && display != .hidden
+            ? draft.liveChoices : nil
         visible?.limited = display == .compact && (m.alternativeTarget ?? 2) < 4
-        if visible != nil && !guided && draft.canAddWord { visible?.entry = m.entry }
+        if visible != nil && draft.canAddWord { visible?.entry = m.entry }
         choices = visible
         targetIndex = m.alternativeTarget.map { $0 - 2 }
         if !shown.isEmpty {
@@ -72,7 +72,7 @@ struct Passage: Equatable {
                 segments.append(Segment(text: m.prediction, tone: .ghost))
             } else if segments.isEmpty {
                 segments.append(
-                    Segment(text: running ? "Type here…" : "Click to start typing…", tone: .upcoming))
+                    Segment(text: "Type here…", tone: .upcoming))
             }
         }
     }
@@ -142,7 +142,9 @@ final class PassageText: NSTextView {
 
     @objc private func choose(_ sender: NSButton) {
         guard sender.superview === choiceRow, let snapshot else { return }
-        if sender === choiceRow?.addButton || sender === choiceRow?.cancelButton {
+        if sender === choiceRow?.addButton || sender === choiceRow?.cancelButton
+            || sender.tag == WordEntry.context
+        {
             pick?(sender.tag)
         } else if snapshot.choices?.words.indices.contains(sender.tag) == true {
             pick?(sender.tag + 2)

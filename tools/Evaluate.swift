@@ -27,6 +27,10 @@ func evaluatePractice() throws {
         return
     }
     let settings = try Settings.read()
+    if CommandLine.arguments.contains("--regress-codex") {
+        try replayCodexChoices(settings)
+        return
+    }
     let save = CommandLine.arguments.contains("--baseline")
     let compare = CommandLine.arguments.contains("--regress")
     let omissions = CommandLine.arguments.contains("--omissions")
@@ -212,4 +216,45 @@ private func regression(folder: URL, after cutoff: Date?, save: Bool) throws {
         if losses > 0 { failed = true }
     }
     if failed { exit(1) }
+}
+
+// These are explicit choices, not verified targets. Reconstruct each distinct
+// dictionary pair independently. Never infer a sentence from adjacent votes.
+private func replayCodexChoices(_ settings: Settings) throws {
+    guard let id = settings.rules.first(where: { $0.id == "com.openai.codex" })?.feedbackID else {
+        print("No Codex learning sessions")
+        return
+    }
+    let data = try ChoiceStore.shared.read(id)
+    let words = try String(
+        contentsOf: Bundle.main.url(forResource: "words", withExtension: "txt")!, encoding: .utf8)
+    let vocabulary = [""] + words.split(separator: " ").prefix(10000).map(String.init)
+    var cases = 0, first = 0, four = 0, skipped = 0
+    for (key, count) in data.votes where count > 0 {
+        let parts = key.components(separatedBy: ".")
+        guard parts.count == 4, parts[1] == "v1", let hand = TypingHand(rawValue: parts[0]),
+            let prior = Int(parts[2]), let chosen = Int(parts[3]), chosen > 0,
+            vocabulary.indices.contains(prior), vocabulary.indices.contains(chosen)
+        else { skipped += 1; continue }
+        let prefix = prior == 0 ? "" : vocabulary[prior] + " "
+        let target = vocabulary[chosen]
+        let raw = Composer.keys(for: target, hand: hand)
+        var options = Settings()
+        options.hand = hand
+        options.useLearnedCorrections = false
+        var input = Composer(settings: options, prefix: prefix, oneHand: true)
+        guard
+            let pair = input.engine.decoder?.invokeMethod("voteID", withArguments: [prefix, raw, target])?
+                .toString(),
+            hand.rawValue + "." + pair == key
+        else { skipped += 1; continue }
+        for ch in raw { input.append(String(ch)) }
+        cases += 1
+        if input.final.lowercased() == target { first += 1 }
+        if input.readings.dropFirst(2).prefix(4).contains(where: { $0.lowercased() == target }) { four += 1 }
+    }
+    print(
+        "Codex sessions", data.sessions.count, "accepted", data.sessions.reduce(0) { $0 + $1.totals.accepted })
+    print("Distinct explicit choices", cases, "default matches", first, "top four", four, "skipped", skipped)
+    print("Reconstructed keys, at most one prior word, assistance off. Separate from guided accuracy.")
 }

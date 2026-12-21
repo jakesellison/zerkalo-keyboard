@@ -72,9 +72,11 @@ struct FieldMenu<Content: View>: View {
 struct FieldLabel: View {
     let value: String
     var width: CGFloat = 165
+    var inherited = false
     var body: some View {
         HStack(spacing: 8) {
-            Text(value).font(.system(size: 13, weight: .medium)).foregroundStyle(ink).lineLimit(1)
+            Text(value).font(.system(size: 13, weight: .medium)).foregroundStyle(inherited ? muted : ink)
+                .lineLimit(1)
             Spacer(minLength: 0)
             Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(muted)
@@ -225,6 +227,10 @@ struct RootView: View {
                     ZStack {
                         if m.page == .practice {
                             LabView(m: m).padding(.horizontal, 18).padding(.vertical, 10)
+                        } else if m.page == .sessions {
+                            LearningSessions(m: m)
+                                .frame(maxWidth: 680, maxHeight: .infinity, alignment: .topLeading)
+                                .padding(.horizontal, 18).padding(.vertical, 24)
                         } else {
                             ScrollViewReader { reader in
                                 ScrollView {
@@ -237,6 +243,7 @@ struct RootView: View {
                                         case .typing: Preferences(m: m)
                                         case .words: DictionaryView(m: m)
                                         case .rules: Rules(m: m)
+                                        case .sessions: EmptyView()
                                         }
                                     }.frame(maxWidth: 680, alignment: .leading).frame(maxWidth: .infinity)
                                         .padding(.horizontal, 18).padding(.vertical, 32).id("content")
@@ -303,7 +310,7 @@ struct RootView: View {
                 PersonalizationView(m: m)
             }
             .sheet(isPresented: $m.searching) { Search(m: m) }
-            .onChange(of: m.settings) { _, _ in m.saveSettings() }
+            .onChange(of: m.settings) { old, _ in m.saveSettings(previous: old) }
             .onChange(of: m.settings.learn) { _, _ in m.refreshPractice() }
             .onChange(of: m.saveTests) { _, save in
                 m.refreshPractice()
@@ -369,6 +376,7 @@ struct LabView: View {
     @ObservedObject var m: LabModel
     @State private var hovering = false
     @State private var copied = false
+    @State private var confirmRecording = false
     @Environment(\.accessibilityReduceMotion) var reduced
     @Namespace private var modes
     var action: String {
@@ -417,6 +425,30 @@ struct LabView: View {
                             Image(systemName: "arrow.right.to.line").frame(width: 30)
                         }.buttonStyle(QuietButton()).help("Next passage").accessibilityLabel("Next passage")
                     } else {
+                        if let url = m.lastRecording, m.recording == nil {
+                            Button {
+                                NSWorkspace.shared.activateFileViewerSelecting([url])
+                            } label: {
+                                Image(systemName: "folder").frame(width: 28, height: 30)
+                            }.buttonStyle(QuietButton()).help("Show last recording in Finder")
+                        }
+                        Button {
+                            if m.recording == nil { confirmRecording = true } else { m.stopRecording() }
+                        } label: {
+                            Label(
+                                m.recording == nil ? "Record keys" : "Stop recording",
+                                systemImage: m.recording == nil ? "record.circle" : "stop.circle.fill"
+                            )
+                            .foregroundStyle(m.recording == nil ? ink : Color.red)
+                        }.buttonStyle(Action())
+                            .alert("Record this Free typing session?", isPresented: $confirmRecording) {
+                                Button("Record keys") { DispatchQueue.main.async { m.startRecording() } }
+                                Button("Cancel", role: .cancel) {}
+                            } message: {
+                                Text(
+                                    "Saves keys, timing, deletions, suggestions and choices on this Mac, including text you erase. Recording stops when you pause or leave this window. Use the folder button to view or delete the file."
+                                )
+                            }
                         Button {
                             m.tapKey("⌥")
                         } label: {
@@ -535,23 +567,28 @@ struct LabView: View {
                 if !m.hint.isEmpty {
                     Text(m.hint).foregroundStyle(ink)
                 } else if m.done {
-                    Text("Click to try again")
+                    Label("Try again", systemImage: "arrow.clockwise")
                 } else if m.running, let index = m.alternativeTarget {
                     let shortcut = m.settings.useThumb ? m.settings.typingHand.rawValue + " ⌘" : "⌥ ↓"
                     let target = m.composer.formatted(m.composer.readings[index])
-                    Text("Use \(shortcut) to select “\(target)”, then Space to accept")
+                    HStack(spacing: 6) {
+                        ShortcutKey(shortcut)
+                        Text(target).foregroundStyle(ink)
+                        Image(systemName: "arrow.right").font(.system(size: 10))
+                        ShortcutKey("Space")
+                    }.accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Use \(shortcut) to select \(target), then Space to accept")
                 } else if m.running {
                     Circle().fill(muted).frame(width: 6, height: 6)
                     if m.hasDraft { Text(m.draftKeys).mono(12).truncationMode(.head) } else { Text("Typing") }
                     if let correction = m.keyCorrection { Text(correction).foregroundStyle(coral) }
                 } else if m.started {
-                    Label("Paused · Click to resume", systemImage: "pause.circle")
+                    Label("Paused", systemImage: "pause.circle")
+                } else if m.exercise.isEmpty {
+                    Label("On this Mac only", systemImage: "lock")
                 } else {
-                    Label(
-                        m.exercise.isEmpty ? "On this Mac only" : "Click to start",
-                        systemImage: m.exercise.isEmpty ? "lock" : "cursorarrow.click"
-                    )
-                    .help("Only practice keys in this window are recorded.")
+                    Image(systemName: "cursorarrow.click").help("Click the passage to start")
+                        .accessibilityLabel("Click the passage to start")
                 }
                 Spacer()
                 if !m.words.isEmpty {
@@ -598,8 +635,7 @@ struct LabView: View {
     }
     func shortcut(_ keys: String, _ name: String) -> some View {
         HStack(spacing: 6) {
-            Text(keys).font(.system(size: 11, weight: .medium)).padding(.horizontal, 6).frame(height: 19)
-                .background(softFill, in: RoundedRectangle(cornerRadius: 4))
+            ShortcutKey(keys)
             Text(name).caption()
         }
     }
@@ -610,10 +646,11 @@ struct LabView: View {
                     m.pause(); m.selected = last
                 } label: {
                     HStack(spacing: 8) {
-                        Text(m.exercise.isEmpty && last.target == nil ? "Review word" : "Last word")
-                            .foregroundStyle(muted)
-                        Text(last.raw.isEmpty ? "⌘" : last.raw).mono(12).foregroundStyle(muted)
-                        Image(systemName: "arrow.right").foregroundStyle(muted)
+                        Image(systemName: "play.circle").foregroundStyle(muted)
+                        if last.raw != last.chosen {
+                            Text(last.raw.isEmpty ? "⌘" : last.raw).mono(12).foregroundStyle(muted)
+                            Image(systemName: "arrow.right").foregroundStyle(muted)
+                        }
                         Text(last.chosen).fontWeight(.medium)
                         if last.finalHit == false, let target = last.target {
                             Text("Expected “\(target)”").foregroundColor(coral)
@@ -657,6 +694,16 @@ struct LabView: View {
         }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
+struct ShortcutKey: View {
+    let label: String
+    init(_ label: String) { self.label = label }
+    var body: some View {
+        Text(label).font(.system(size: 11, weight: .medium)).foregroundStyle(ink)
+            .padding(.horizontal, 6).frame(height: 19)
+            .background(softFill, in: RoundedRectangle(cornerRadius: 4))
+    }
+}
+
 struct KeySequence: View {
     let keys: String
     let progress: Int
@@ -696,6 +743,7 @@ struct AttemptList: View {
         let rows = filter.rows(in: results.trials, newestFirst: session)
         let slice = PageSlice(rows.count, page: page)
         let guided = !results.guided.isEmpty
+        let showTargets = rows[slice.indices].contains { $0.finalHit == false }
         LazyVStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Attempts").font(.system(size: 15, weight: .semibold))
@@ -713,15 +761,25 @@ struct AttemptList: View {
                 Pager(slice: slice, page: $page)
             }.id("attempt-list")
             Group {
-                columns(["Keys", "First guess", "Accepted", "Target", "Result"]).caption()
+                HStack(spacing: 14) {
+                    Text("Keys").frame(maxWidth: .infinity, alignment: .leading)
+                    Text("Accepted").frame(maxWidth: .infinity, alignment: .leading)
+                    if showTargets { Text("Missed target").frame(width: 114, alignment: .leading) }
+                    Color.clear.frame(width: 48, height: 1)
+                }.caption()
                 if rows.isEmpty { Text("No matching attempts").caption().padding(.vertical, 12) }
                 ForEach(rows[slice.indices]) { t in
                     Divider()
                     Button {
                         m.pause(); m.selected = t
                     } label: {
-                        columns([t.raw.isEmpty ? "⌘" : t.raw, t.guess, t.chosen, t.target ?? "—", t.result], t)
+                        attempt(t, showTargets: showTargets)
                     }.buttonStyle(.plain)
+                        .help("\(t.result) · First guess: \(t.guess) · Accepted: \(t.chosen)")
+                        .accessibilityLabel(
+                            "\(t.result), keys \(t.raw), first guess \(t.guess), accepted \(t.chosen), target \(t.target ?? "none")"
+                        )
+                        .accessibilityHint("Review keystrokes")
                 }
             }
             if slice.pages > 1 {
@@ -730,22 +788,32 @@ struct AttemptList: View {
             }
         }
     }
-    func columns(_ labels: [String], _ trial: Trial? = nil) -> some View {
-        HStack {
-            ForEach(results.guided.isEmpty ? [0, 1, 2, 4] : [0, 1, 2, 3, 4], id: \.self) { i in
-                Text(labels[i]).font(
-                    .system(
-                        size: trial == nil ? 12 : 13, design: i == 0 && trial != nil ? .monospaced : .default)
-                )
-                .foregroundColor(
-                    trial == nil
-                        ? muted
-                        : i == 4
-                            ? (trial?.finalHit == false ? coral : trial?.result == "Changed" ? ink : mint) : ink
-                )
-                .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+    private func attempt(_ trial: Trial, showTargets: Bool) -> some View {
+        let missed = trial.finalHit == false
+        let changed = trial.guess != trial.chosen
+        let symbol =
+            missed
+            ? "xmark"
+            : trial.recovered ? "arrow.uturn.backward" : changed ? "arrow.triangle.2.circlepath" : "checkmark"
+        return HStack(spacing: 14) {
+            KeySequence(keys: trial.raw.isEmpty ? "⌘" : trial.raw, progress: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 7) {
+                if changed && !trial.guess.isEmpty {
+                    Text(trial.guess).foregroundStyle(muted)
+                    Image(systemName: "arrow.right").font(.system(size: 10)).foregroundStyle(muted)
+                }
+                Text(trial.chosen).foregroundStyle(missed ? coral : ink).layoutPriority(1)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            if showTargets {
+                Text(missed ? (trial.target ?? "") : "")
+                    .foregroundStyle(ink).frame(width: 114, alignment: .leading)
             }
-            Image(systemName: "chevron.right").opacity(trial == nil ? 0 : 0.5)
-        }.contentShape(Rectangle())
+            HStack {
+                Image(systemName: symbol).foregroundStyle(missed ? coral : muted)
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(muted)
+            }.font(.system(size: 11, weight: .medium)).frame(width: 48)
+        }.lineLimit(1).contentShape(Rectangle())
     }
 }

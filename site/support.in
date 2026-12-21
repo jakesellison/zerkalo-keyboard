@@ -4,12 +4,12 @@
 <p><a href="/#mac">Download the ZIP</a>, unzip it and move Zerkalo to Applications. Open Zerkalo from Applications.</p>
 <details class="checksum">
  <summary>Verify the download</summary>
- <p>Zerkalo 0.27.0 for Apple silicon · ZIP · 2.5 MB</p>
+ <p>Zerkalo 0.28.25 public beta · Apple silicon · ZIP · 3.0 MB</p>
  <p>Red Ducks Studio signed the app and keyboard. Apple notarized both.</p>
  <p>To check the file, run this command in Terminal from your Downloads folder.</p>
- <code>shasum -a 256 Zerkalo-0.27.0-arm64-notarized.zip</code>
+ <code>shasum -a 256 Zerkalo-0.28.25-arm64-notarized.zip</code>
  <p>The SHA-256 checksum should match this value.</p>
- <code>347de6d0419bbfa94cc0c60528dafaa35ef8b29c57336958d835a4dca27c288a</code>
+ <code>f7e2849b8984a005dffbcc9db8b080f50ee97cef31c82cf152f81d7b45ec34c7</code>
 </details>
 <h2>Try one word</h2>
 <p>Open <b>Practice → Free typing</b> and click the typing area. With your right hand, type <code>hillo</code> and press Space to get “hello”. For your left hand, set <b>Typing → Typing hand</b> to Left and try <code>gessw</code>.</p>
@@ -20,7 +20,7 @@
 <h2>Update Zerkalo</h2>
 <p>Switch to your usual keyboard and quit Zerkalo. Replace the app in Applications with the new copy. Open it and choose <b>Update keyboard</b>. Save your work, then log out and back in.</p>
 <h2>Add a name</h2>
-<p>While a word is underlined, click <b>+</b> in the suggestions, or press Tab and tap Command on your typing side. Type the spelling with both hands, including capitals. Tap Command again or click <b>Save</b> to insert it and remember it on this Mac. Escape cancels. Edit saved names in <b>Dictionary</b>.</p>
+<p>While typing a word, click <b>+</b> or tap Command on your typing side until <b>Add word</b> is highlighted, then press Space. Type the spelling with both hands, including capitals. Tap Command again or click <b>Save</b> to insert it and remember it on this Mac. Press Tab before saving to skip the example phrase. Escape cancels. Edit saved names in <b>Dictionary</b>.</p>
 <h2>Change a word</h2>
 <p>Tap Command on your typing side to see choices and cycle through them. Space accepts the selected word. Press Escape before Space to keep your original keys.</p>
 <h2>Type numbers and punctuation</h2>

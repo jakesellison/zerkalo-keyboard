@@ -32,9 +32,10 @@ struct Search: View {
         case .results: "Speed, accuracy, word review and export"
         case .archive: "Saved tests, progress and replay"
         case .typing:
-            "Hand, Smart Caps, corrections, predictions, suggestion panel, learning, learned patterns and shortcuts"
+            "Hand, caps, punctuation, typos, corrections, predictions, suggestion panel, learning, learned patterns and shortcuts"
         case .words: "Personal vocabulary and phrases"
         case .rules: "Keyboard settings for individual apps"
+        case .sessions: "Activity and learned choices by app, your choices, same keys, previous word"
         }
     }
     var matches: [Page] {
