@@ -1,7 +1,16 @@
 <h1>Set up Zerkalo</h1>
 <p class="lead">For Apple silicon Macs running macOS 26 or later, with an English US QWERTY keyboard.</p>
-<h2>Open the preview</h2>
-<p><a href="/#mac">Download the ZIP</a>, unzip it and move Zerkalo to Applications. Red Ducks Studio signed this preview. Apple hasn’t notarized it, so macOS may block the app or keyboard. If you see a warning, read <a href="https://support.apple.com/en-us/102445">Apple’s guidance</a> before deciding whether to continue.</p>
+<h2 id="install">Install Zerkalo</h2>
+<p><a href="/#mac">Download the ZIP</a>, unzip it and move Zerkalo to Applications. Open Zerkalo from Applications.</p>
+<details class="checksum">
+ <summary>Verify the download</summary>
+ <p>Zerkalo 0.26.0 for Apple silicon · ZIP · 2.1 MB</p>
+ <p>Red Ducks Studio signed the app and keyboard. Apple notarized both.</p>
+ <p>To check the file, run this command in Terminal from your Downloads folder.</p>
+ <code>shasum -a 256 Zerkalo-0.26.0-arm64-notarized.zip</code>
+ <p>The SHA-256 checksum should match this value.</p>
+ <code>5443fb7da2d893832f9908dae4f6dccd151476ead5331a19c9aba0dbccc81fb8</code>
+</details>
 <h2>Try one word</h2>
 <p>Open <b>Practice → Free typing</b> and click the typing area. With your right hand, type <code>hillo</code> and press Space to get “hello”. For your left hand, set <b>Typing → Typing hand</b> to Left and try <code>gessw</code>.</p>
 <h2>Use it in other apps</h2>

@@ -16,6 +16,11 @@ __STYLES__
 .document b{color:var(--ink);font-weight:550}
 .document a{color:var(--blue);overflow-wrap:anywhere}
 .document a:hover{text-decoration:underline}
+.document .checksum{margin-top:20px;padding:0}
+.document .checksum summary{font-size:16px;width:fit-content;gap:10px}
+.document .checksum p{font-size:15px}
+.document .checksum code{display:block;margin-top:10px;font-size:14px;overflow-wrap:anywhere;user-select:all}
+.document #install{scroll-margin-top:36px}
 .document aside{border-top:1px solid var(--line);padding-top:23px;margin-top:48px;font-size:14px;color:var(--soft)}
 footer{border-top:1px solid var(--line)}
 </style>

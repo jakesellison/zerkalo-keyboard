@@ -12,7 +12,7 @@ Try `hillo` with your right hand or `gessw` with your left, then press Space. Bo
 
 ## Try it on a Mac
 
-Zerkalo requires **Apple silicon and macOS 26 or later**. The [0.26.0 preview](https://zerkalo.ai/#mac) is signed with Developer ID. It has no Apple notarization ticket. Gatekeeper blocked it in our test. See [setup and compatibility](https://zerkalo.ai/support) and [release verification](release/README.md#direct-preview).
+Zerkalo requires **Apple silicon and macOS 26 or later**. The [0.26.0 preview](https://zerkalo.ai/#mac) is signed with Developer ID and notarized by Apple. See [setup and compatibility](https://zerkalo.ai/support) and [release verification](release/README.md#direct-preview).
 
 To try the app from source, install Xcode 26 with the macOS 26 SDK. Run these commands from the repository root.
 

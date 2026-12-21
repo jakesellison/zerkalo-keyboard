@@ -8,7 +8,7 @@ import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SHA256 = "ba0a914c110ad88472502f09850fdbed3c4c542077247f1b964934acd3bd032e"
+SHA256 = "5443fb7da2d893832f9908dae4f6dccd151476ead5331a19c9aba0dbccc81fb8"
 
 
 def verify(path):
@@ -17,7 +17,7 @@ def verify(path):
         for block in iter(lambda: stream.read(65536), b""):
             digest.update(block)
     if digest.hexdigest() != SHA256:
-        raise SystemExit("Checksum mismatch. Expected the original 0.26.0 ZIP.")
+        raise SystemExit("Checksum mismatch. Expected the notarized 0.26.0 ZIP.")
 
     with zipfile.ZipFile(path) as archive:
         for name in ("engine.js", "words.txt", "Credits.txt"):

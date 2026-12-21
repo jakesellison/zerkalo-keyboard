@@ -54,15 +54,16 @@ const { chromium } = require('playwright'),
       await click('#store');
       assert.ok(tab.url().endsWith('#mac'));
       assert.match(await tab.innerText('#store'), /Download for Mac/);
-      assert.equal(await tab.getAttribute('#mac a[download]', 'href'), '/downloads/Zerkalo-0.26.0-arm64.zip');
-      assert.equal(await tab.getAttribute('#mac a[download]', 'aria-describedby'), 'warning');
-      assert.match(await tab.innerText('#warning'), /hasn’t notarized/);
+      assert.equal(await tab.getAttribute('#mac a[download]', 'href'), '/downloads/Zerkalo-0.26.0-arm64-notarized.zip');
+      assert.equal(await tab.getAttribute('#mac a[download]', 'aria-describedby'), 'requirements');
+      assert.match(await tab.innerText('#requirements'), /Apple silicon · macOS 26 or later/);
+      assert.equal((await tab.innerText('#mac .primary')).trim(), 'Download for Mac');
+      assert.doesNotMatch(await tab.innerText('#mac'), /ZIP|notarized|0\.26|SHA-256|Preview/);
+      assert.equal(await tab.getAttribute('.download-links a:first-child', 'href'), '/support#install');
+      assert.equal(await tab.getAttribute('.download-links a:last-child', 'href'), '/privacy');
       assert.equal(await tab.locator('a[download]').count(), 1);
       assert.doesNotMatch(await tab.innerText('body'), /Coming soon|Request an invite|Mac App Store/i);
       await tab.screenshot({ path: 'build/download-' + width + '.png' });
-      await click('.checksum summary');
-      assert.match(await tab.innerText('.checksum code'), /^[0-9a-f]{64}$/);
-      await click('.checksum summary');
       await click('#about');
       assert.ok(await tab.isVisible('#notice'));
       await click('#notice button');
@@ -202,7 +203,12 @@ const { chromium } = require('playwright'),
           assert.match(body, /Open folder/);
         } else {
           assert.match(body, /Keyboard Setup/);
-          assert.match(body, /hasn’t notarized/);
+          assert.ok(await tab.isVisible('#install'));
+          await click('.checksum summary');
+          assert.match(await tab.innerText('.checksum'), /Apple notarized both/);
+          assert.equal(await tab.innerText('.checksum code:last-child'), '5443fb7da2d893832f9908dae4f6dccd151476ead5331a19c9aba0dbccc81fb8');
+          assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+          await click('.checksum summary');
         }
         await tab.screenshot({ path: 'build/' + name + '-' + width + '.png' });
       }

@@ -2,7 +2,7 @@
 
 ## Install and update
 
-The [Mac preview](https://zerkalo.ai/#mac) requires Apple silicon and macOS 26 or later. Apple hasn’t notarized it. macOS may block the app or keyboard. Review [Apple’s guidance](https://support.apple.com/en-us/102445) before proceeding.
+The [Mac preview](https://zerkalo.ai/#mac) requires Apple silicon and macOS 26 or later. See [installation and download verification](https://zerkalo.ai/support#install).
 
 1. For an update, switch to your usual input source and quit Zerkalo with Command–Q.
 2. Unzip the download, move Zerkalo to Applications and open it. [Practice](../app/README.md) works without installing the keyboard.

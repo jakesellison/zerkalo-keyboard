@@ -291,14 +291,6 @@ h1 {
 .primary:hover {
   background: #33363d;
 }
-.primary span {
-  color: #c5c6cb;
-  border-left: 1px solid #56575a;
-  padding-left: 13px;
-  margin-left: 4px;
-  font-size: 13px;
-  font-weight: 420;
-}
 #weave.away *,
 #weave[aria-pressed='true'] * {
   animation-play-state: paused !important;
@@ -379,44 +371,30 @@ details[open] summary:after {
   margin-bottom: 16px;
   border-radius: 22%;
 }
-#mac p {
-  margin: 16px auto 24px;
-  max-width: 490px;
-  text-wrap: pretty;
+#mac .primary {
+  margin-top: 26px;
 }
-#mac .requirements {
+#requirements {
+  margin: 13px 0 22px;
   font-size: 14px;
-  margin: 14px auto 20px;
 }
-#warning a {
-  color: var(--blue);
-  white-space: nowrap;
-}
-#warning a:hover {
-  text-decoration: underline;
-}
-.checksum {
-  padding: 0;
-  margin: 17px auto 0;
-  max-width: 560px;
-}
-.checksum summary {
-  width: max-content;
-  margin: auto;
-  color: var(--soft);
+.download-links {
+  display: flex;
+  justify-content: center;
+  align-items: center;
   font-size: 13px;
-  font-weight: 400;
-  gap: 6px;
+  color: var(--soft);
 }
-.checksum summary:after {
-  font-size: 16px;
+.download-links a {
+  padding-block: 5px;
 }
-.checksum code {
-  display: block;
-  font-size: 12px;
-  overflow-wrap: anywhere;
-  user-select: all;
-  margin-top: 8px;
+.download-links a + a::before {
+  content: "·";
+  color: var(--soft);
+  margin-inline: 10px;
+}
+.download-links a:hover {
+  color: var(--blue);
 }
 footer {
   font-weight: 400;

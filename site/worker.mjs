@@ -14,6 +14,9 @@ export default {
   async fetch(request) {
     const {pathname,searchParams}=new URL(request.url);
     const path=pathname.length>1 && pathname.endsWith('/') ? pathname.slice(0,-1) : pathname;
+    if (path==='/downloads/Zerkalo-0.26.0-arm64.zip' && ['GET','HEAD'].includes(request.method)) {
+      return Response.redirect(new URL('/downloads/Zerkalo-0.26.0-arm64-notarized.zip',request.url),302);
+    }
     if (!pages.has(path) || (path!=='/' && searchParams.get('product')==='voice') ||
         !['GET','HEAD'].includes(request.method)) return fetch(request);
     const page=Uint8Array.from(atob(pages.get(path)), c=>c.charCodeAt(0));
