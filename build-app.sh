@@ -8,9 +8,9 @@ fi
 name="Applications/Zerkalo"
 args=(-O)
 sources=(app/*.swift)
-if [[ "${1:-}" == "--evaluate" || "${1:-}" == "--baseline" || "${1:-}" == "--regress" ]]; then
+if [[ "${1:-}" == "--test-omissions" || "${1:-}" == "--omissions" || "${1:-}" == "--evaluate" || "${1:-}" == "--baseline" || "${1:-}" == "--regress" ]]; then
   name="Private/Practice Evaluation"
-  args=(-O -D EVALUATE tools/Evaluate.swift)
+  args=(-O -D EVALUATE tools/Evaluate.swift tools/Omissions.swift tests/InteriorGaps.swift)
 elif [[ "${1:-}" == "--test-app" ]]; then
   name="Private/App Tests"
   args=(-D LAB_TEST -D SETTINGS_TEST tests/App.swift)
@@ -18,7 +18,7 @@ elif [[ "${1:-}" == "--test" ]]; then
   name="Private/Lab Tests"
   args=(-D LAB_TEST tests/Lab.swift)
 elif [[ -n "${1:-}" ]]; then
-  echo "Usage: ./build-app.sh [--test-app|--test|--evaluate|--baseline|--regress [--context|--conservative]]" >&2
+  echo "Usage: ./build-app.sh [--test-app|--test|--evaluate|--test-omissions|--omissions|--baseline|--regress [--context|--conservative]]" >&2
   exit 1
 fi
 app="build/$name.app/Contents"

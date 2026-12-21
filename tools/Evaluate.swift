@@ -22,16 +22,25 @@ private struct Score {
 }
 
 func evaluatePractice() throws {
+    if CommandLine.arguments.contains("--test-omissions") {
+        testOmissions()
+        return
+    }
     let settings = try Settings.read()
     let save = CommandLine.arguments.contains("--baseline")
     let compare = CommandLine.arguments.contains("--regress")
+    let omissions = CommandLine.arguments.contains("--omissions")
     guard settings.learn else {
         print("Learning is off")
-        if save || compare { exit(2) }
+        if save || compare || omissions { exit(2) }
         return
     }
     let folder = URL.applicationSupportDirectory.appending(
         path: "Zerkalo Lab/Tests", directoryHint: .isDirectory)
+    if omissions {
+        try evaluateOmissions(folder: folder, after: settings.forgetPracticeBefore)
+        return
+    }
     if save || compare {
         let conservative = CommandLine.arguments.contains("--conservative")
         if compare && (conservative || CommandLine.arguments.contains("--context")) {
@@ -106,9 +115,43 @@ func evaluatePractice() throws {
     print("Excluded", skipped)
 }
 
-// Compare the same first attempts across builds, independently of training.
+// Both comparison modes replay the same physical steps. A separate observer
+// can inspect intermediate suggestions without changing subsequent keys.
+func replayFirst(
+    _ trial: Trial, prefix: String, oneHand: Bool, profiles: [String: PracticeProfile]? = nil,
+    observe: (Composer) -> Void = { _ in }
+) -> (Composer, String, Bool)? {
+    guard let goal = trial.target?.lowercased(), trial.offHandKeys ?? 0 == 0,
+        let end = trial.steps.firstIndex(where: { ["Auto", "Space", "Return", "Esc"].contains($0.key) }
+        ),
+        trial.steps[end].key != "Esc", !trial.steps[end].raw.isEmpty
+    else { return nil }
+    let hand = trial.hand ?? .right
+    var options = Settings()
+    options.hand = hand
+    options.useLearnedCorrections = profiles != nil
+    options.practiceProfiles = profiles
+    var c = Composer(settings: options, prefix: prefix, oneHand: oneHand)
+    var valid = true, edited = false
+    for step in trial.steps[..<end] {
+        if step.key == "⌫", !c.raw.isEmpty {
+            c.back(); c.restoreChoices(); edited = true
+        } else if step.key.count == 1, let key = step.key.first, hand.handles(key) {
+            c.append(step.key)
+        } else if step.key == "⌘" || step.key == "⌥↓" || step.key.hasPrefix("Pick ") {
+            // Measure the default and options before manual selection.
+            continue
+        } else {
+            valid = false; break
+        }
+        observe(c)
+    }
+    guard valid, !c.raw.isEmpty else { return nil }
+    return (c, goal, edited)
+}
+
 // Freeze the end of the 40-session window so later tests cannot displace it.
-private struct Baseline: Codable {
+struct Baseline: Codable {
     let through: Date
     let ranks: [String: Int]
 }
@@ -130,30 +173,8 @@ private func regression(folder: URL, after cutoff: Date?, save: Bool) throws {
                 prefix = String((prefix + trial.chosen + " ").suffix(Composer.contextLimit))
                 if trial.chosen != trial.raw { oneHand = true }
             }
-            guard let goal = trial.target?.lowercased(), trial.offHandKeys ?? 0 == 0,
-                let end = trial.steps.firstIndex(where: { ["Auto", "Space", "Return", "Esc"].contains($0.key) }
-                ),
-                trial.steps[end].key != "Esc", !trial.steps[end].raw.isEmpty
+            guard let (c, goal, edited) = replayFirst(trial, prefix: prefix, oneHand: oneHand)
             else { skipped += 1; continue }
-            let hand = trial.hand ?? .right
-            var options = Settings()
-            options.hand = hand
-            options.useLearnedCorrections = false
-            var c = Composer(settings: options, prefix: prefix, oneHand: oneHand)
-            var valid = true, edited = false
-            for step in trial.steps[..<end] {
-                if step.key == "⌫", !c.raw.isEmpty {
-                    c.back(); c.restoreChoices(); edited = true
-                } else if step.key.count == 1, let key = step.key.first, hand.handles(key) {
-                    c.append(step.key)
-                } else if step.key == "⌘" || step.key == "⌥↓" || step.key.hasPrefix("Pick ") {
-                    // Measure the default and options before manual selection.
-                    continue
-                } else {
-                    valid = false; break
-                }
-            }
-            guard valid, !c.raw.isEmpty else { skipped += 1; continue }
             if edited { edits += 1 }
             if trial.offHandKeys == nil { legacy += 1 }
             let words = c.readings.dropFirst(2).prefix(4).map { $0.lowercased() }

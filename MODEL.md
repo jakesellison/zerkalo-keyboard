@@ -54,3 +54,17 @@ Run `./build-app.sh --evaluate` on a development Mac. This uses the same profile
 The replay uses the physical sequence at the first commit and preceding accepted text. It compares Balanced with and without the earlier guided profile, excluding escapes, mixed-hand inputs and whole-word predictions. Separate rows cover words absent from training and exact physical matches. The replay omits personal vocabulary, free-typing counts and asynchronous next-word predictions. It measures ranking on recorded inputs. It cannot predict how a different suggestion would have changed the next keystroke.
 
 The experimental JavaScript replay in `tools/replay.mjs` explores alternative scoring rules using historical guesses. Use the native evaluation for app behavior.
+
+### Missing an internal key
+
+The private experiment runs with `./build-app.sh --omissions` after creating a baseline. It only reads saved Guided tests and prints aggregate counts. Its temporary profile never reaches the installed keyboard. Run `./build-app.sh --test-omissions` for synthetic checks without a baseline.
+
+The evaluator replays the same first attempts as the regression suite. It compares each policy against the current decoder on the frozen attempts, then reports newer attempts separately. It runs once with existing learned assistance disabled and once with the existing Guided profile trained on earlier tests. A batch of tests with the same completion time is scored before any of those tests can teach the model. A changed frozen cohort stops evaluation.
+
+For each hand, the experiment counts how often an internal physical key was skipped compared with how often it was expected. An example requires a complete match or one unambiguous missing key. A fully erased start is ignored. Partial edits, opposite-hand input, missing first or final keys and adjacent repeated keys cannot teach this pattern. A prior of one miss in 100 opportunities smooths each key’s estimate.
+
+- **Dictionary** ranks candidates by the inverse square root of dictionary rank.
+- **Learned** requires a prior miss on that physical key and weights the dictionary score by the estimated miss rate.
+- **Combined** uses that same weighting for all keys, including ones with no previous miss.
+
+The search indexes single internal deletions of common words. It protects common exact readings and requires space on the first page. A candidate must be in the top 3,000 words, score at least twice its nearest competitor and beat an existing top-10,000 default by a factor of eight in frequency rank. The evaluator tests adding it as the second option. It checks that every first-page choice and the Space default survive. It also counts wrong extra options, affected partial inputs and correct defaults that automatic replacement would have lost. These counts measure possible choices. They cannot establish whether the writer saw the panel or would have selected a suggestion.
