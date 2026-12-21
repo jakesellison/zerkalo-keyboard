@@ -179,7 +179,7 @@ final class InputSession {
             deleteTask = task
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: task)
         } else {
-            showChoices(c, immediate: state.choice != nil)
+            showChoices(c, immediate: state.choice != nil || state.choosingCapital)
         }
     }
     func showChoices(_ c: IMKTextInput, immediate: Bool) {
@@ -202,6 +202,10 @@ final class InputSession {
                 model.words.indices.contains(index)
             else { return }
             self.state.choice = index + 2
+            if self.state.choosingCapital || self.state.spellingLetters {
+                self.display(c)
+                return
+            }
             self.bar.hide()
             self.remember(self.state, at: c.markedRange().location)
             let word = self.state.finish(space: true)
@@ -405,8 +409,8 @@ final class InputSession {
         guard let str = e.characters, str.count == 1, let ch = str.lowercased().first else {
             commitComposition(sender); return false
         }
-        if let initial = state.shiftedInitial(e) {
-            state.startCapital(initial)
+        if let key = state.capitalKey(e) {
+            state.appendCapital(key)
             display(c)
             return true
         }

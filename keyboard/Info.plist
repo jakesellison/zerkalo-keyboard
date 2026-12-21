@@ -9,7 +9,7 @@
 <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleShortVersionString</key><string>0.27.0</string>
-<key>CFBundleVersion</key><string>49</string>
+<key>CFBundleVersion</key><string>50</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSUIElement</key><true/>

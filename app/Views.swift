@@ -499,7 +499,7 @@ struct LabView: View {
                     let target = m.composer.formatted(m.composer.readings[index])
                     Text("Use \(shortcut) to select “\(target)”, then Space to accept")
                 } else if m.running {
-                    Circle().fill(mint).frame(width: 6, height: 6)
+                    Circle().fill(muted).frame(width: 6, height: 6)
                     if m.hasDraft { Text(m.draftKeys).mono(12).truncationMode(.head) } else { Text("Typing") }
                     if let correction = m.keyCorrection { Text(correction).foregroundStyle(coral) }
                 } else if m.started {
@@ -545,7 +545,9 @@ struct LabView: View {
             } else if m.running && m.composer.raw.isEmpty && !m.prediction.isEmpty && m.settings.useThumb {
                 shortcut(m.settings.typingHand.rawValue + " ⌘", "Accept “\(m.prediction)”")
             } else {
-                shortcut(m.settings.useThumb ? m.settings.typingHand.rawValue + " ⌘" : "⌥ ↓", "Choices")
+                shortcut(
+                    m.settings.useThumb ? m.settings.typingHand.rawValue + " ⌘" : "⌥ ↓",
+                    m.composer.choosingCapital ? "Other choice" : "Choices")
                 if m.settings.undoShift { shortcut(m.settings.typingHand.rawValue + " ⇧", "Capitalize") }
                 shortcut("Space", "Accept")
                 shortcut("Esc", "Original")
@@ -621,9 +623,9 @@ struct KeySequence: View {
             HStack(spacing: 3) {
                 ForEach(Array(keys.enumerated()), id: \.offset) { index, letter in
                     Text(String(letter).uppercased()).mono(12)
-                        .foregroundStyle(index < progress ? mint : index == progress ? ink : muted)
+                        .foregroundStyle(index <= progress ? ink : muted)
                         .frame(width: 20, height: 21)
-                        .background(softFill, in: RoundedRectangle(cornerRadius: 4))
+                        .background(index < progress ? keyRim : softFill, in: RoundedRectangle(cornerRadius: 4))
                 }
             }.fixedSize()
             Text(keys).mono(13).lineLimit(1).truncationMode(.middle)

@@ -163,6 +163,61 @@ func exerciseController() {
     check(view.string == "ni,y ", "careful bypasses practice")
     clear()
     controller.state.settings = Settings()
+    let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    let shifted: [String: (String, UInt16)] = [";": (":", 41), ",": ("<", 43), ".": (">", 47), "/": ("?", 44)]
+    func capital(_ letter: Character, _ hand: TypingHand) {
+        let key = Composer.keys(for: letter.lowercased(), hand: hand)
+        let (text, code) = shifted[key] ?? (key.uppercased(), 4)
+        let expected = controller.state.shown + String(letter)
+        check(send(text, code, .shift), "handled Shift + " + key)
+        if controller.state.final != expected {
+            check(controller.state.suggestions?.words.contains(expected) == true, "visible capital " + expected)
+            check(send("", 125, .option), "cycle capital " + expected)
+        }
+        check(view.string == expected, "capital " + expected)
+    }
+    for hand in TypingHand.allCases {
+        controller.state.settings.hand = hand
+        for letter in alphabet {
+            clear()
+            capital(letter, hand); type(" ")
+            check(view.string == String(letter) + " ", "single capital on " + hand.rawValue)
+        }
+        clear()
+        for letter in alphabet { capital(letter, hand) }
+        type(" ")
+        check(view.string == alphabet + " ", "entire alphabet in one word")
+        clear()
+        for letter in "NASA" { capital(letter, hand) }
+        check(send("", 51) && view.string == "NAS", "delete one capital")
+        capital("A", hand); type(" ")
+        check(view.string == "NASA ", "edit and accept acronym")
+    }
+    clear()
+    controller.state.settings = Settings()
+    send("Y", 16, .shift)
+    send("", 54, .command, .flagsChanged); send("", 54, [], .flagsChanged)
+    type(" ")
+    check(view.string == "T ", "Command chooses the paired capital")
+    clear()
+    type("hillo")
+    check(!send("?", 44, .shift) && view.string == "hello", "question mark after word remains punctuation")
+    clear()
+    for (mark, code) in shifted.values {
+        send(mark, code, .shift)
+        check(send("", 53) && view.string == mark, "literal symbol " + mark)
+        clear()
+    }
+    type("."); tapShift(); type(" ")
+    check(view.string == "X ", "tap Shift on a lone mirrored mark")
+    clear()
+    send("Y", 16, .shift)
+    controller.bar.buttons.first(where: { $0.title == "T" })?.performClick(nil)
+    check(view.string == "T" && view.hasMarkedText(), "click keeps the capital editable")
+    capital("V", .right); type(" ")
+    check(view.string == "TV ", "click then continue spelling")
+    clear()
+    print("All 26 capitals, exact spelling, deletion and acronym tests passed on both hands")
     check(send("<", 43, .shift) && view.string == "C", "Shift comma is capital C")
     type(";n ")
     check(view.string == "Can ", "continue a word after capital C")

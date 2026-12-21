@@ -115,25 +115,53 @@ struct Composer {
     }
     // Case is a display/commit choice. Keep the decoder's keys and ranking intact.
     private(set) var uppercaseInitial: Bool?
-    private(set) var shiftedSymbol: String?
+    // Track the actual Shift output independently of the folded key sequence.
+    // Escape, undo and a switch to two hands must restore the physical input.
+    private(set) var shiftedKeys = [Int: String]()
+    private static let shiftedMarks = [";": ":", ",": "<", ".": ">", "/": "?"]
     var originalKeys: String {
-        guard let shiftedSymbol, !raw.isEmpty else { return raw }
-        return shiftedSymbol + raw.dropFirst()
+        guard !shiftedKeys.isEmpty else { return raw }
+        return raw.enumerated().map { shiftedKeys[$0.offset] ?? String($0.element) }.joined()
     }
-    func shiftedInitial(_ event: NSEvent) -> String? {
-        guard settings.typingHand == .right, raw.isEmpty, !normal, !literal,
-            event.modifierFlags.contains(.shift)
+    var choosingCapital: Bool { !raw.isEmpty && shiftedKeys[raw.count - 1] != nil }
+    var spellingLetters: Bool { shiftedKeys.keys.contains(where: { $0 > 0 }) }
+    func capitalKey(_ event: NSEvent) -> String? {
+        guard !normal, !literal, raw.count < 48, event.modifierFlags.contains(.shift),
+            event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+            let output = event.characters, output.count == 1
         else { return nil }
-        switch (event.keyCode, event.characters) {
-        case (41, ":"), (41, ";"): return ";"
-        case (43, "<"), (43, ","): return ","
-        default: return nil
+        if let key = output.lowercased().first, settings.typingHand.letters.contains(key) {
+            return String(key)
         }
+        // Preserve punctuation after ordinary words. Within an acronym,
+        // Shift continues spelling and the literal mark remains selectable.
+        guard settings.typingHand == .right, raw.isEmpty || choosingCapital else { return nil }
+        let keys: [UInt16: String] = [41: ";", 43: ",", 47: ".", 44: "/"]
+        guard let key = keys[event.keyCode], output == key || output == Self.shiftedMarks[key] else {
+            return nil
+        }
+        return key
     }
-    mutating func startCapital(_ key: String) {
-        shiftedSymbol = key == "," ? "<" : ":"
-        uppercaseInitial = true
-        append(key)
+    mutating func appendCapital(_ key: String) {
+        guard let ch = key.first, settings.typingHand.handles(ch), raw.count < 48 else { return }
+        let prefix = shown
+        shiftedKeys[raw.count] = Self.shiftedMarks[key] ?? key.uppercased()
+        if raw.isEmpty { uppercaseInitial = true }
+        raw += key
+        showLetterOptions(for: ch, after: prefix, uppercase: true)
+    }
+    private mutating func showLetterOptions(for ch: Character, after stem: String, uppercase: Bool) {
+        let partner = Self.mirrorKeys[ch] ?? Self.leftMirror[ch]
+        let letters = [ch, partner].compactMap { $0 }.filter { $0.isLetter }
+        var options = letters.map { stem + (uppercase ? $0.uppercased() : $0.lowercased()) }
+        if !ch.isLetter {
+            let mark = stem + (shiftedKeys[raw.count - 1] ?? String(ch))
+            options.insert(mark, at: uppercase ? options.count : 0)
+        }
+        guard let first = options.first else { return }
+        readings = [first, first] + options
+        choice = nil; editBase = nil; editingInitial = false; deferredChoices = false
+        revealed = false; contextual = false; nearbyWord = nil; hasTerminator = false
     }
     func formatted(_ word: String) -> String {
         guard let uppercaseInitial, let first = word.first, first.isLetter else { return word }
@@ -142,6 +170,14 @@ struct Composer {
     mutating func toggleInitial() {
         guard !raw.isEmpty, !literal, !normal else { return }
         uppercaseInitial = !(uppercaseInitial ?? (final.first?.isUppercase == true))
+        // Tapping Shift after the first key also works for a single initial.
+        // Keep the unshifted physical key for Escape and undo.
+        if raw.count == 1, let ch = raw.first, uppercaseInitial == true, !choosingCapital,
+            choice == nil, settings.typingHand.handles(ch)
+        {
+            shiftedKeys[0] = raw
+            showLetterOptions(for: ch, after: "", uppercase: true)
+        }
     }
     var final: String { formatted(choice.map { readings[$0] } ?? (readings.count > 1 ? readings[1] : raw)) }
     var shown: String {
@@ -206,8 +242,6 @@ struct Composer {
             readings = [ending, ending, ending] + readings.dropFirst(2).filter { $0 != ending }
             if !readings.dropFirst(2).contains(raw) { readings.append(raw) }
         }
-        // A bare comma is punctuation unless the user explicitly asked for C.
-        if raw == ",", shiftedSymbol == "<" { readings = ["c", "c", "c", raw] }
         includeOriginal()
     }
     // Keep literal keys reachable on page one, after the leading choices.
@@ -217,6 +251,16 @@ struct Composer {
         readings.insert(raw, at: 5)
     }
     mutating func append(_ text: String) {
+        // A shifted initial still decodes a word. A second capital requests
+        // exact spelling, keeping earlier letter decisions intact.
+        if spellingLetters, text.count == 1,
+            let ch = text.lowercased().first, settings.typingHand.handles(ch)
+        {
+            let stem = shown
+            raw += text
+            showLetterOptions(for: ch, after: stem, uppercase: false)
+            return
+        }
         if let base = editBase, editingInitial {
             raw = editKeys(base)
             editingInitial = false
@@ -226,7 +270,7 @@ struct Composer {
         // editable so a following letter can still turn a comma into C.
         let possibleEnd = !normal && !literal && !raw.isEmpty && text.count == 1 && ",.;/".contains(text)
         let accepted = final
-        let preserve = choice != nil || editingInitial || hasTerminator
+        let preserve = (choice != nil && !choosingCapital) || editingInitial || hasTerminator
         let completed = accepted != raw || preserve
         let options = readings.dropFirst(2)
         raw += text; reevaluate(previous: previous)
@@ -254,7 +298,13 @@ struct Composer {
         let before = shown
         let shorter = String(before.dropLast())
         raw = raw.count == before.count ? String(raw.dropLast()) : editKeys(shorter)
-        if raw.isEmpty { uppercaseInitial = nil; shiftedSymbol = nil }
+        if !shiftedKeys.isEmpty { shiftedKeys = shiftedKeys.filter { $0.key < raw.count } }
+        if raw.isEmpty { uppercaseInitial = nil }
+        if choosingCapital, let ch = raw.last {
+            showLetterOptions(for: ch, after: String(shorter.dropLast()), uppercase: true)
+            choice = readings.dropFirst(2).firstIndex(of: shorter)
+            return
+        }
         editBase = shorter.isEmpty ? nil : shorter
         editingInitial = true
         choice = nil
@@ -296,7 +346,7 @@ struct Composer {
         } else {
             prefix = ""; oneHand = false
         }
-        uppercaseInitial = nil; shiftedSymbol = nil; afterApostrophe = false
+        uppercaseInitial = nil; shiftedKeys = [:]; afterApostrophe = false
         raw = ""; readings = []; choice = nil; editBase = nil; editingInitial = false; deferredChoices = false;
         nearbyWord = nil
         revealed = false; contextual = false; hasTerminator = false
@@ -332,6 +382,7 @@ extension Composer {
             return .full
         }
         if hasTerminator { return .hidden }
+        if choosingCapital && settings.panels != .manual { return .full }
         switch settings.panels {
         case .adaptive: return confidence
         case .full: return .full
@@ -340,14 +391,14 @@ extension Composer {
     }
     var suggestions: Suggestions? {
         guard !normal,
-            raw.count >= 2
+            choosingCapital || raw.count >= 2
                 || (oneHand && raw.count == 1 && readings.dropFirst(2).contains(where: { $0.count > 1 })),
             readings.count > 3
         else { return nil }
         let words = Array(readings.dropFirst(2))
         // Preserve indices for click, review and undo. An unrecognized
         // literal is a fallback action, never a word recommendation.
-        let original = engine.vocabularyWord(raw) ? nil : words.firstIndex(of: raw)
+        let original = choosingCapital || engine.vocabularyWord(raw) ? nil : words.firstIndex(of: raw)
         return Suggestions(words: words.map(formatted), selected: (choice ?? 2) - 2, original: original)
     }
 }
@@ -456,6 +507,7 @@ extension Composer {
     // extension. A late answer never changes the selected word.
     mutating func consider(_ candidates: [String], late: Bool = false) {
         guard oneHand, !normal, !raw.isEmpty, choice == nil, editBase == nil, !revealed, !hasTerminator,
+            !choosingCapital, !spellingLetters,
             !raw.dropFirst().contains(where: { $0.isUppercase }), readings.count >= 3
         else { return }
         let key = raw.lowercased()

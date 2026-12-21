@@ -37,12 +37,20 @@ Tap modifiers on the side you selected. The app receiving text must forward modi
 | Change the previous word | Press Space again within two seconds |
 | Insert a literal second space | Shift–Space |
 | Toggle the initial capital | Shift while the word is underlined |
-| Start a word with A or C using your right hand | Shift + `;` for A or Shift + `,` for C. Escape keeps the literal symbol. |
+| Type a capital letter | Hold Shift and press its key. Release Shift, then tap Command to choose the other letter. |
 | Restore the original after a correction | Shift within two seconds of Space |
 | Accept the gray next word | Command when a next word appears |
 | Reopen the previous word | Delete its trailing space |
 
 If you see a suggestion with a gray ending, Space accepts the entire word. For example, `piuji` can show “perfe” with a gray “ct”. In editors that do not report the cursor position reliably, the suggestion panel shows the choice instead.
+
+### Capital letters
+
+For a name or sentence, hold Shift for the first key and keep typing normally. You can also tap Shift while a word is underlined to change its first letter’s case.
+
+For initials, use Shift on each key. The printed letter comes first. Release Shift and tap Command on your typing side to switch to the mirror, then continue with the next letter or press Space. On the right, Shift + Y gives **Y**, and Command switches it to **T**. Option–Down works when the Command shortcut is off.
+
+At the beginning of a word or while spelling capitals, Shift with `;`, `,`, `.` or `/` gives **A**, **C**, **X** or **Z** on the right. Escape restores the original symbols. After an ordinary word these keys still type punctuation.
 
 ## Settings
 

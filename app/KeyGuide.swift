@@ -40,9 +40,9 @@ struct KeyGuide: View {
     @ObservedObject var m: LabModel
     @Environment(\.accessibilityReduceMotion) var reduced
     private let gap: CGFloat = 4
-    private let active = paired(0xe2eeea, 0x263b36)
-    private let accent = paired(0x13634f, 0xa4ead1)
-    private let shadow = paired(0xc7e4da, 0x355349)
+    private let active = paired(0xe3e3e6, 0x454548)
+    private let accent = paired(0x343437, 0xeeeeef)
+    private let shadow = paired(0xc6c6ca, 0x606064)
     private var hand: TypingHand { m.settings.typingHand }
 
     var body: some View {

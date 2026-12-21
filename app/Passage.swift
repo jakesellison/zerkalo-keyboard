@@ -96,7 +96,6 @@ struct PassageView: NSViewRepresentable {
         storage.addLayoutManager(layout)
         layout.addTextContainer(container)
         let view = PassageText(frame: scroll.bounds, textContainer: container)
-        layout.delegate = view
         view.isEditable = false
         view.isSelectable = false
         view.drawsBackground = false
@@ -123,27 +122,11 @@ struct PassageView: NSViewRepresentable {
     }
 }
 
-final class PassageText: NSTextView, NSLayoutManagerDelegate {
+final class PassageText: NSTextView {
     var pick: ((Int) -> Void)?
     private(set) var choiceRow: SuggestionSurface?
     private var lastViewport = CGSize.zero
-
-    // Leave the following line readable. TextKit only moves upcoming text,
-    // so the active line, typing area and keyboard stay put.
-    func layoutManager(
-        _ layoutManager: NSLayoutManager, shouldSetLineFragmentRect rect: UnsafeMutablePointer<NSRect>,
-        lineFragmentUsedRect used: UnsafeMutablePointer<NSRect>,
-        baselineOffset: UnsafeMutablePointer<CGFloat>, in container: NSTextContainer,
-        forGlyphRange range: NSRange
-    ) -> Bool {
-        guard let snapshot, snapshot.running, range.length > 0,
-            NSLocationInRange(
-                snapshot.caret, layoutManager.characterRange(forGlyphRange: range, actualGlyphRange: nil))
-        else { return false }
-        rect.pointee.size.height += 46
-        used.pointee.size.height += 46
-        return true
-    }
+    private let choiceGap: CGFloat = 6
 
     @objc private func choose(_ sender: NSButton) {
         guard sender.superview === choiceRow, let snapshot,
@@ -255,8 +238,10 @@ final class PassageText: NSTextView, NSLayoutManagerDelegate {
         CATransaction.setDisableActions(true)
         caret.frame = CGRect(x: round(x) - 1, y: round(y), width: 2, height: s.expanded ? 32 : 28)
         CATransaction.commit()
+        // The choice row floats above the next line. Keep a stable scroll
+        // margin at the bottom so opening it never reflows or scrolls text.
         var active = caret.frame
-        if s.running { active.size.height += 46 }
+        if s.running { active.size.height += choiceGap + SuggestionSurface.singleRowHeight }
         if let row = choiceRow {
             // Align with the active word, just like the input method's marked
             // range. A long word may already have wrapped to a new line.
@@ -265,7 +250,7 @@ final class PassageText: NSTextView, NSLayoutManagerDelegate {
             let left =
                 textContainerOrigin.x + (start.minY == line.minY ? layout.location(forGlyphAt: first).x : 0)
             let fitted = max(8, min(left - 6, bounds.width - row.frame.width - 16))
-            row.setFrameOrigin(NSPoint(x: round(fitted), y: caret.frame.maxY + 6))
+            row.setFrameOrigin(NSPoint(x: round(fitted), y: caret.frame.maxY + choiceGap))
             active = active.union(row.frame)
         }
         let height = max(clip.bounds.height, ceil(layout.usedRect(for: container).maxY) + 20, active.maxY + 8)

@@ -48,7 +48,7 @@ Select a word in History or Results to replay its recorded steps. Press play, dr
 
 When the same slip appears in multiple tests among the last twelve, History offers a drill starting with that word. **Exercises → Practice a key** lets you pick any of the fifteen keys for your hand for eight words using that key. The keycap pairs its physical key with the letter on the opposite side. Drill words come from a bundled vocabulary and the selected target.
 
-The keyboard guide uses a US MacBook layout. The shaded keys belong to your typing hand. Pressing a key lights it up and gives its mirror a softer highlight. On the right, Shift + comma starts a word with C and Shift + semicolon starts one with A.
+The keyboard guide uses a US MacBook layout. The shaded keys belong to your typing hand. Pressing a key lights it up and gives its mirror a softer highlight. Hold Shift for an initial. For a shared letter key, release Shift and tap Command to choose its mirror. Repeat for each letter of an acronym. See [Capital letters](../docs/typing.md#capital-letters).
 
 ## Learning in Free typing
 

@@ -21,6 +21,7 @@ enum Palette {
 }
 
 final class SuggestionSurface: NSView {
+    static let singleRowHeight: CGFloat = 40
     private(set) var buttons = [NSButton]()
     private(set) var disclosure: NSButton?
     var divided = false
@@ -160,7 +161,7 @@ extension SuggestionSurface {
         let next = widths(model.next, budget: limit - nextPrefix - 8)
         let topWidth = total(top) + pages + 2 * inset + toggleWidth + splitWidth + hint
         let nextWidth: CGFloat = hasNext ? total(next) + nextPrefix + 8 : 0
-        let size = NSSize(width: max(topWidth, nextWidth), height: divided ? 76 : 40)
+        let size = NSSize(width: max(topWidth, nextWidth), height: divided ? 76 : singleRowHeight)
         let row = SuggestionSurface(frame: NSRect(origin: .zero, size: size))
         row.divided = divided
         func label(_ text: String, frame: NSRect) {

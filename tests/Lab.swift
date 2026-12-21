@@ -79,6 +79,28 @@ func runChecks(_ app: AppDelegate) {
         m.currentText == "Can" && m.results.keyScore == KeyScore(correct: 3, total: 3),
         "Shift comma scores as C")
     m.reset(); m.lesson(""); m.start()
+    for hand in TypingHand.allCases {
+        m.reset(); m.settings.hand = hand; m.lesson(""); m.start()
+        let marks: [String: (String, UInt16)] = [
+            ";": (":", 41), ",": ("<", 43), ".": (">", 47), "/": ("?", 44),
+        ]
+        let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        for letter in alphabet {
+            let key = Composer.keys(for: letter.lowercased(), hand: hand)
+            let (text, code) = marks[key] ?? (key.uppercased(), 4)
+            let event = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: .shift,
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil,
+                characters: text, charactersIgnoringModifiers: key, isARepeat: false, keyCode: code)!
+            w.sendEvent(event)
+            if m.composer.final != String(letter) { m.press("⌘") }
+            keys(" ")
+        }
+        check(
+            m.currentText == alphabet.map { String($0) }.joined(separator: " "),
+            "every Practice capital on " + hand.rawValue)
+    }
+    m.reset(); m.settings.hand = .right; m.lesson(""); m.start()
     keys("koilny koiln’y ")
     check(m.currentText == "doesn't doesn’t", "contractions in Free typing")
     m.reset(); m.lesson(LabModel.passage)
@@ -427,7 +449,33 @@ func runChecks(_ app: AppDelegate) {
     var lineRange = NSRange()
     _ = layout.lineFragmentRect(forGlyphAt: 0, effectiveRange: &lineRange)
     let nextLine = layout.lineFragmentRect(forGlyphAt: NSMaxRange(lineRange), effectiveRange: nil)
-    check(nextLine.minY + passage.textContainerOrigin.y >= wrapped.frame.maxY, "next line clears choices")
+    check(
+        wrapped.frame.intersects(nextLine.offsetBy(dx: 0, dy: passage.textContainerOrigin.y)),
+        "choices float over the following line")
+    // The screenshot showed a full line of blank space after the active row.
+    m.lesson(
+        "the lights went down and the crowd fell silent somewhere behind the curtain a single voice began to sing"
+    )
+    m.start(); keys(Composer.keys(for: "the lights went down and the crowd fell silent ") + "l")
+    render("spacing")
+    func linePositions() -> [CGFloat] {
+        var tops = [CGFloat]()
+        layout.enumerateLineFragments(forGlyphRange: NSRange(location: 0, length: layout.numberOfGlyphs)) {
+            rect, _, _, _, _ in tops.append(rect.minY)
+        }
+        check(
+            tops.count >= 3 && abs((tops[2] - tops[1]) - (tops[1] - tops[0])) < 1,
+            "even spacing with and without choices \(tops)")
+        return tops.map { $0 - passage.visibleRect.minY }
+    }
+    check(passage.choiceRow == nil, "no choices after the first key")
+    let initialLines = linePositions()
+    keys("omi"); render("spacing-open")
+    _ = verifyAnchor("middle line")
+    check(linePositions() == initialLines, "opening choices keeps passage still")
+    m.press("⌫"); m.press("⌫"); m.press("⌫")
+    render("spacing-closed")
+    check(passage.choiceRow == nil && linePositions() == initialLines, "closing choices keeps passage still")
     m.lesson("water"); m.start(); keys("o;yi")
     waitForFinish(1.4)
     check(!m.done, "short draft stays editable")
