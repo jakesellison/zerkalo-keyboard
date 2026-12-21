@@ -97,6 +97,8 @@ struct Composer {
     var readings = [String]()
     var choice: Int?
     var editBase: String?
+    // The editor owns this stem. Use it only for labels, never for replacement.
+    private(set) var endingStem: String?
     var editingInitial = false
     var deferredChoices = false
     var revealed = false
@@ -151,6 +153,7 @@ struct Composer {
         showLetterOptions(for: ch, after: prefix, uppercase: true)
     }
     private mutating func showLetterOptions(for ch: Character, after stem: String, uppercase: Bool) {
+        endingStem = nil
         let partner = Self.mirrorKeys[ch] ?? Self.leftMirror[ch]
         let letters = [ch, partner].compactMap { $0 }.filter { $0.isLetter }
         var options = letters.map { stem + (uppercase ? $0.uppercased() : $0.lowercased()) }
@@ -199,6 +202,7 @@ struct Composer {
         return String(word.dropFirst(stem.count))
     }
     mutating func reevaluate(previous: String = "") {
+        endingStem = nil
         nearbyWord = nil
         hasTerminator = false
         deferredChoices = false
@@ -291,9 +295,21 @@ struct Composer {
     private func editKeys(_ text: String) -> String {
         physicalKeys(text.filter { $0 != "'" && $0 != "’" })
     }
+    mutating func offerEndings(after stem: String) {
+        guard !normal, !literal, raw.count == 1, let key = raw.first, key.isLowercase,
+            let other = Self.mirrorKeys[key] ?? Self.leftMirror[key], other.isLetter,
+            shown == raw || shown == String(other)
+        else { return }
+        let first = shown, second = first == raw ? String(other) : raw
+        let pair = !stem.isEmpty && engine.vocabularyWord(stem + first) && engine.vocabularyWord(stem + second)
+        guard pair || stem.isEmpty || shown != final else { return }
+        endingStem = pair ? stem : ""
+        readings = [first, first, first, second]
+    }
     // Delete exactly one visible character. Decoding the shorter sequence
     // immediately can put the erased suffix right back in the editor.
     mutating func back() {
+        endingStem = nil
         hasTerminator = false
         let before = shown
         let shorter = String(before.dropLast())
@@ -346,7 +362,7 @@ struct Composer {
         } else {
             prefix = ""; oneHand = false
         }
-        uppercaseInitial = nil; shiftedKeys = [:]; afterApostrophe = false
+        uppercaseInitial = nil; shiftedKeys = [:]; afterApostrophe = false; endingStem = nil
         raw = ""; readings = []; choice = nil; editBase = nil; editingInitial = false; deferredChoices = false;
         nearbyWord = nil
         revealed = false; contextual = false; hasTerminator = false
@@ -382,7 +398,7 @@ extension Composer {
             return .full
         }
         if hasTerminator { return .hidden }
-        if choosingCapital && settings.panels != .manual { return .full }
+        if (choosingCapital || endingStem != nil) && settings.panels != .manual { return .full }
         switch settings.panels {
         case .adaptive: return confidence
         case .full: return .full
@@ -391,11 +407,14 @@ extension Composer {
     }
     var suggestions: Suggestions? {
         guard !normal,
-            choosingCapital || raw.count >= 2
+            choosingCapital || endingStem != nil || raw.count >= 2
                 || (oneHand && raw.count == 1 && readings.dropFirst(2).contains(where: { $0.count > 1 })),
             readings.count > 3
         else { return nil }
         let words = Array(readings.dropFirst(2))
+        if let stem = endingStem {
+            return Suggestions(words: words.map { stem + formatted($0) }, selected: (choice ?? 2) - 2)
+        }
         // Preserve indices for click, review and undo. An unrecognized
         // literal is a fallback action, never a word recommendation.
         let original = choosingCapital || engine.vocabularyWord(raw) ? nil : words.firstIndex(of: raw)
@@ -507,7 +526,7 @@ extension Composer {
     // extension. A late answer never changes the selected word.
     mutating func consider(_ candidates: [String], late: Bool = false) {
         guard oneHand, !normal, !raw.isEmpty, choice == nil, editBase == nil, !revealed, !hasTerminator,
-            !choosingCapital, !spellingLetters,
+            !choosingCapital, !spellingLetters, endingStem == nil,
             !raw.dropFirst().contains(where: { $0.isUppercase }), readings.count >= 3
         else { return }
         let key = raw.lowercased()
@@ -523,8 +542,12 @@ extension Composer {
         let personal = engine.decoder?.invokeMethod("saved", withArguments: [raw])?.isString == true
         if !late && !personal && raw.count >= 2 {
             if let exact, final != raw {
-                selected = exact; shownWord = exact
-                contextual = exact == top
+                let phrase = engine.decoder?.invokeMethod("phraseChoice", withArguments: [prefix, existing])?
+                    .toString()
+                if phrase?.lowercased() != final.lowercased() {
+                    selected = exact; shownWord = exact
+                    contextual = exact == top
+                }
             } else if settings.correction != .careful && raw.count >= 3 && final == raw
                 && engine.unresolved(raw) && top.count <= raw.count + 5
             {

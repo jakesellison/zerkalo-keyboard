@@ -67,6 +67,7 @@ final class ZerkaloController: IMKInputController {
 final class InputSession {
     private var padShortcut = PadShortcut()
     private var afterWordMark = false
+    private var afterDeletion = false
     private(set) var pad: SymbolPad?
 
     private func showPad(_ c: IMKTextInput) {
@@ -179,7 +180,7 @@ final class InputSession {
             deleteTask = task
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: task)
         } else {
-            showChoices(c, immediate: state.choice != nil || state.choosingCapital)
+            showChoices(c, immediate: state.choice != nil || state.choosingCapital || state.endingStem != nil)
         }
     }
     func showChoices(_ c: IMKTextInput, immediate: Bool) {
@@ -226,6 +227,7 @@ final class InputSession {
         if active { c.insertText(text + (space ? " " : ""), replacementRange: noRange) }
     }
     func commitComposition(_ sender: Any!) {
+        afterDeletion = false
         afterWordMark = false
         pad = nil; padShortcut = PadShortcut()
         forecast.clear()
@@ -237,9 +239,11 @@ final class InputSession {
     func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
         guard let e = event, let c = sender as? IMKTextInput else { return false }
         let followsWord = afterWordMark || clicked
-        if e.type == .keyDown { afterWordMark = false }
+        let replacingLetter = afterDeletion
+        if e.type == .keyDown { afterWordMark = false; afterDeletion = false }
         if state.settings.correction == .disabled { return false }
         if IsSecureEventInputEnabled() {
+            afterDeletion = false
             afterWordMark = false
             pad = nil; padShortcut = PadShortcut(); forecast.clear(); cancelDeleteTask(); clicked = false;
             stopReview(); recent.removeAll(); bar.hide(); state = Composer(settings: state.settings);
@@ -388,12 +392,14 @@ final class InputSession {
             forecast.clear()
             if state.raw.isEmpty {
                 if !state.literal && !flags.contains(.shift) && reopen(c) { return true }
+                afterDeletion = !state.literal && !state.normal && !flags.contains(.shift)
                 recent.removeAll();
                 state = Composer(settings: state.settings, literal: state.literal, normal: state.normal);
                 return false
             }
             state.back()
             if state.raw.isEmpty {
+                afterDeletion = !state.literal && !state.normal && !flags.contains(.shift)
                 bar.hide()
                 c.setMarkedText("", selectionRange: NSRange(location: 0, length: 0), replacementRange: noRange)
             } else {
@@ -461,6 +467,9 @@ final class InputSession {
         if state.literal { return false }
         if state.raw.count >= 48 { flush(c, exact: true); state.literal = true; return false }
         state.append(str)
+        if replacingLetter, !state.normal, state.raw.count == 1, ch.isLetter {
+            state.offerEndings(after: Self.editedStem(c))
+        }
         if state.normal, state.raw.count >= 4, state.engine.unknown(state.raw),
             state.final != state.raw || (state.raw.count >= 6 && state.readings.count > 3)
         {

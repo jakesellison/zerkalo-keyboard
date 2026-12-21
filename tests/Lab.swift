@@ -103,6 +103,11 @@ func runChecks(_ app: AppDelegate) {
     m.reset(); m.settings.hand = .right; m.lesson(""); m.start()
     keys("koilny koiln’y ")
     check(m.currentText == "doesn't doesn’t", "contractions in Free typing")
+    m.reset(); m.lesson(""); m.start()
+    keys("mokil")
+    check(m.composer.presentation != .hidden, "Free typing offers both endings")
+    keys(" "); m.press("⌫"); m.press("⌫"); keys("l"); m.press("⌘"); keys(" ")
+    check(m.currentText == "modes", "Free typing respects an edited ending")
     m.reset(); m.lesson(LabModel.passage)
     render("home")
     for state in KeyboardSetup.allCases {

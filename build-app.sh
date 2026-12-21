@@ -4,7 +4,7 @@ cd "${0:a:h}"
 name="Applications/Zerkalo"
 args=(-O)
 sources=(app/*.swift)
-if [[ "${1:-}" == "--evaluate" ]]; then
+if [[ "${1:-}" == "--evaluate" || "${1:-}" == "--baseline" || "${1:-}" == "--regress" ]]; then
   name="Private/Practice Evaluation"
   args=(-O -D EVALUATE tools/Evaluate.swift)
 elif [[ "${1:-}" == "--test-app" ]]; then
@@ -14,7 +14,7 @@ elif [[ "${1:-}" == "--test" ]]; then
   name="Private/Lab Tests"
   args=(-D LAB_TEST tests/Lab.swift)
 elif [[ -n "${1:-}" ]]; then
-  echo "Usage: ./build-app.sh [--test-app|--test|--evaluate]" >&2
+  echo "Usage: ./build-app.sh [--test-app|--test|--evaluate|--baseline|--regress]" >&2
   exit 1
 fi
 app="build/$name.app/Contents"
@@ -30,5 +30,5 @@ swiftc -module-cache-path build/cache engine/Core.swift engine/Settings.swift en
 codesign --force -s - --options runtime "build/$name.app"
 codesign --verify --strict "build/$name.app"
 if [[ "$name" == Private/* ]]; then
-  "$app/MacOS/Zerkalo" --lab-test
+  "$app/MacOS/Zerkalo" --lab-test "$1"
 fi

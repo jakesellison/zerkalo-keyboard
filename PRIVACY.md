@@ -6,7 +6,7 @@ The Mac app and keyboard run without an account or an internet connection. Neith
 
 1. macOS sends input events to [the active input method](keyboard/main.swift). It passes through events while macOS reports secure input. Use your usual input source in password fields and terminals.
 2. [The composer](engine/Core.swift) calls the [bundled decoder](engine/engine.js) through JavaScriptCore. It uses up to 120 characters of recent words for context. With **Phrases + AI**, it can ask Apple’s on-device model for continuations. Choose **Typing → Next words → Phrases** to use local phrase matching alone.
-3. [Editing history](keyboard/Recent.swift) temporarily holds recent choices to support corrections. The keyboard does not maintain a disk log of typing in other apps. The receiving editor gets the text you enter and controls what it saves or syncs.
+3. [Editing history](keyboard/Recent.swift) temporarily holds recent choices to support corrections. When replacing a single letter after Backspace, the keyboard can ask the editor for up to 24 UTF-16 units before the cursor to label the two possible endings. Only the marked letter changes. The keyboard does not maintain a disk log of typing in other apps. The receiving editor gets the text you enter and controls what it saves or syncs.
 4. [Practice input](app/main.swift) runs in the active practice window. [The session](app/Session.swift) handles reports and [the profile builder](app/PracticeLearning.swift) learns from practice. [Model details](MODEL.md) describe which examples count.
 
 ## Inspect local storage

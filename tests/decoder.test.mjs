@@ -23,6 +23,32 @@ test('context disambiguates the same five keys', () => {
   assert.equal(accept(right, 'ooulk', 'hello '), 'world');
 });
 
+test('adaptive shows common competing endings even with a confident default', () => {
+  for (const [decoder, keys] of [[right, 'mokil'], [left, 'vwdes']]) {
+    const result = decoder.decode(keys, '', false, true, true);
+    assert.deepEqual(Array.from(result.slice(2, 4)), ['model', 'modes']);
+    assert.notEqual(decoder.confidence(keys, result[1], result.slice(2), false), 2);
+    assert.equal(accept(decoder, keys, 'we need a different '), 'model');
+    assert.equal(accept(decoder, keys, 'we need two different '), 'modes');
+    assert.equal(accept(decoder, keys, 'different '), 'model');
+  }
+});
+
+test('count matching two and three word contexts separately from more common short matches', () => {
+  const decoder = makeDecoder(words);
+  const lines = [
+    ...Array(12).fill('my word'), 'check my word', ...Array(3).fill('check my work'),
+    'please check my word', 'please check my work', 'please check my word',
+  ];
+  for (const examples of [lines, [...lines].reverse()]) {
+    decoder.setWords(examples.join('\n'));
+    assert.equal(accept(decoder, 'oouk', 'my '), 'word');
+    assert.equal(accept(decoder, 'oouk', 'check my '), 'work');
+    assert.equal(accept(decoder, 'oouk', 'can you please check my '), 'word');
+    assert.equal(accept(decoder, 'oouk', 'PLEASE CHECK MY '), 'word');
+  }
+});
+
 test('corrections keep the original keys available', () => {
   for (const [keys, word] of [['puikijy', 'predict'], ['jun,yion;liy', 'functionality']]) {
     const result = right.decode(keys, '', false, true, true);

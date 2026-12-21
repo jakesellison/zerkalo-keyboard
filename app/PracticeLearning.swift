@@ -65,10 +65,11 @@ enum PracticeLearning {
     static func profiles(in folder: URL, after cutoff: Date?) -> [String: PracticeProfile] {
         profiles(from: sessions(in: folder, after: cutoff))
     }
-    static func sessions(in folder: URL, after cutoff: Date?) -> [Report] {
+    static func sessions(in folder: URL, after cutoff: Date?, through latest: Date = .distantFuture) -> [Report]
+    {
         var selected = [Report](), seen = Set<UUID>()
         for file in SavedTest.files(in: folder) {
-            guard let header = SavedTest.header(file), header.learn,
+            guard let header = SavedTest.header(file), header.learn, header.completedAt <= latest,
                 header.completedAt > (cutoff ?? .distantPast),
                 let session = SavedTest.read(file), let test = session.test, test.learn,
                 test.completedAt > (cutoff ?? .distantPast),

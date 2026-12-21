@@ -25,6 +25,22 @@ struct RecentWord {
 }
 
 extension InputSession {
+    // After a host deletion, ask only for a bounded suffix at the insertion
+    // point. Missing or truncated ranges fall back to single-letter choices.
+    static func editedStem(_ client: IMKTextInput) -> String {
+        let caret = client.selectedRange()
+        guard caret.length == 0, caret.location != NSNotFound, caret.location > 0 else { return "" }
+        let count = min(24, caret.location)
+        let range = NSRange(location: caret.location - count, length: count)
+        var actual = NSRange(location: NSNotFound, length: 0)
+        guard let text = client.string(from: range, actualRange: &actual),
+            actual == range, text.utf16.count == count
+        else { return "" }
+        let stem = text.reversed().prefix { $0.isASCII && $0.isLetter }
+        guard range.location == 0 || stem.count < count else { return "" }
+        return String(stem.reversed())
+    }
+
     func remember(_ input: Composer, at start: Int, predicted: Bool = false) {
         guard start >= 0, start != NSNotFound, start < Int.max - 1024 else {
             recent.removeAll()

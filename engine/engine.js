@@ -186,13 +186,37 @@ function makeDecoder(words, leftHand = false) {
       }
     }
   }
-  // Index by the preceding word once, including personal writing. Longer
-  // matching phrases beat isolated bigrams, even when examples repeat.
+  // Count each suffix separately so "my word" cannot inflate "check my word".
+  // Restrict these extra examples to the last choice and 2+ words of context.
+  const examples = [
+    'a different model', 'try another model', 'the same model', 'a working model',
+    'two different modes', 'three different modes', 'switch between modes', 'different typing modes',
+    'check my work', 'finish the work', 'get to work', 'back to work',
+    'take my word', 'the next word', 'the right word', 'type a word',
+    'how it works', 'see what works', 'the first words', 'a few words',
+    'a few sets', 'do two sets', 'the sun sets', 'it also lets', 'the app lets',
+    'around the world', 'in the world', 'if you would', 'i think i would',
+  ];
   const phrases = new Map(),
     nextPhrases = new Map();
+  function countPhrase(before, word, personal, minimum = 1) {
+    for (let n = minimum; n <= Math.min(5, before.length); n++) {
+      const key = before.slice(-n).join(' ');
+      if (!phrases.has(key)) phrases.set(key, new Map());
+      const counts = phrases.get(key);
+      const entry = counts.get(word) || { personal: 0, common: 0 };
+      if (personal) entry.personal++;
+      else entry.common++;
+      counts.set(word, entry);
+    }
+  }
   function indexPhrases(text = '') {
     phrases.clear();
     nextPhrases.clear();
+    for (const example of examples) {
+      const words = example.split(' ');
+      countPhrase(words.slice(0, -1), words.at(-1), false, 2);
+    }
     for (const [lines, personal] of [
       [text.split('\n'), true],
       [starter, false],
@@ -203,9 +227,7 @@ function makeDecoder(words, leftHand = false) {
         const lower = tokens.map((t) => t.toLowerCase());
         const clean = lower.map((t) => t.replace(/[.,!?]+$/, ''));
         for (let i = 1; i < tokens.length; i++) {
-          const prev = clean[i - 1];
-          if (!phrases.has(prev)) phrases.set(prev, []);
-          phrases.get(prev).push({ before: clean.slice(Math.max(0, i - 5), i), word: clean[i], personal });
+          countPhrase(clean.slice(Math.max(0, i - 5), i), clean[i], personal);
           const key = lower[i - 1];
           if (!nextPhrases.has(key)) nextPhrases.set(key, []);
           nextPhrases
@@ -225,26 +247,27 @@ function makeDecoder(words, leftHand = false) {
     while (n < a.length && n < b.length && a.at(-1 - n) === b.at(-1 - n)) n++;
     return n;
   }
-  function inContext(prefix, options) {
+  function inContext(prefix, options, minimum = 1) {
     const prev = prefix.toLowerCase().trim().split(/\s+/).slice(-5);
     if (!prev.at(-1)) return '';
-    let best = '',
-      score = 0;
-    const consider = (word, strength) => {
-      if (strength > score && options.some((w) => w.toLowerCase() === word)) {
-        best = word;
-        score = strength;
+    // Back off only when the longer context has no winner. Personal
+    // examples take priority at equal length. Ties never depend on file order.
+    for (let n = prev.length; n >= minimum; n--) {
+      const counts = phrases.get(prev.slice(-n).join(' '));
+      if (!counts) continue;
+      let best = '', score = 0;
+      for (const option of options) {
+        const word = option.toLowerCase(), entry = counts.get(word);
+        if (!entry) continue;
+        const strength = entry.personal ? 1 + entry.personal : entry.common / (entry.common + 1);
+        if (strength > score) {
+          best = word;
+          score = strength;
+        } else if (strength === score && best !== word) best = '';
       }
-    };
-    const evidence = new Map();
-    for (const { before, word, personal } of phrases.get(prev.at(-1)) || []) {
-      const n = overlap(prev, before);
-      const old = evidence.get(word);
-      const strength = n * 4 + (personal ? 2 : 0);
-      evidence.set(word, { strength: Math.max(strength, old?.strength || 0), count: (old?.count || 0) + 1 });
+      if (best) return best;
     }
-    for (const [word, e] of evidence) consider(word, e.strength + Math.min(1, e.count / 10));
-    return best;
+    return '';
   }
   // The caller supplies the text before the cursor and the live keystrokes.
   function context(before, keys, normal, oneHand) {
@@ -779,6 +802,14 @@ function makeDecoder(words, leftHand = false) {
       const s = signature(name);
       return exact ? s === key : s.startsWith(key);
     });
+    // A common word with the same stem and a mirrored final letter
+    // deserves a visible choice even when frequency strongly favors one.
+    const other = options[1]?.toLowerCase();
+    if (
+      exact && key.length >= 3 && other && other !== w && rank(other) <= 10000 &&
+      other.slice(0, -1) === w.slice(0, -1) && signature(other) === key
+    )
+      return rivals.length >= 2 ? 0 : 1;
     if (contextual && exact && key.length >= 3 && rank(w) <= 10000) return 2;
     if (rank(w) > 20000 || rivals.length >= 2) return 0;
     if (rivals.length || rank(w) > 10000) return 1;
@@ -803,6 +834,9 @@ function makeDecoder(words, leftHand = false) {
     nearby,
     continuations,
     confidence,
+    phraseChoice(prefix, options) {
+      return inContext(prefix, options, 2);
+    },
     saved,
     knownWord(word) {
       return Number.isFinite(rank(word));

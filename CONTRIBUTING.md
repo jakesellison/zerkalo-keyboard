@@ -12,6 +12,7 @@ Run commands from the repository root. The native app has no third-party package
 | `make app` | Builds an ad hoc signed practice and settings app in `build/Applications/` |
 | `make keyboard` | Builds the input method in `build/Zerkalo.app`, runs composition checks and compiles two optional tools |
 | `make test` | Builds both components and runs the portable, native editor, preferences, practice and icon tests |
+| `./build-app.sh --baseline` then `./build-app.sh --regress` | Optional [private comparison](MODEL.md#checking-the-model) using local Guided tests. Keep the baseline outside commits. |
 | `make site` | Generates the website with Python 3 and Node.js |
 | `make test-site` | Checks desktop and mobile layouts with Playwright and Chromium |
 
