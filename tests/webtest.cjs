@@ -233,6 +233,7 @@ const { chromium } = require('playwright'),
         await tab.goto(target);
         assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         assert.equal(await tab.getAttribute('aside a', 'href'), '/' + name + '?product=voice');
+        await checkDownload('nav .navlink');
         const body = await tab.innerText('main');
         if (name === 'privacy') {
           assert.match(body, /doesn’t receive your keystrokes/);
@@ -249,7 +250,7 @@ const { chromium } = require('playwright'),
           assert.match(body, /Add a name/);
           assert.match(body, /Update keyboard/);
           assert.ok(await tab.isVisible('#install'));
-          await checkDownload('a[download]');
+          await checkDownload('main a[download]');
           await click('.checksum summary');
           assert.match(await tab.innerText('.checksum'), /Apple notarized both/);
           assert.equal(await tab.innerText('.checksum code:last-child'), 'f7e2849b8984a005dffbcc9db8b080f50ee97cef31c82cf152f81d7b45ec34c7');

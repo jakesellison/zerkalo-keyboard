@@ -29,7 +29,7 @@ footer{border-top:1px solid var(--line)}
 <header><nav class="wrap">
 <a href="/" class="brand"><img width="35" height="35" alt="" src="__MARK__">Zerkalo</a>
 <a href="/privacy">Privacy</a><a href="/support">Support</a>
-<a href="/#mac" class="navlink">Download</a>
+<a href="__DOWNLOAD__" download class="navlink">Download</a>
 </nav></header>
 <main class="document wrap">
 __CONTENT__
