@@ -1,7 +1,6 @@
 import Cocoa
 import SwiftUI
 
-var choiceFrames = [String: CGRect]()
 var practiceFrames = [String: CGRect]()
 
 func runChecks(_ app: AppDelegate) {
@@ -355,21 +354,56 @@ func runChecks(_ app: AppDelegate) {
         m.running && m.composer.final == "came" && m.alternativeTarget != nil,
         "an exact mirror collision waits for a choice")
     render("cave")
-    guard let rect = choiceFrames["cave"] else { fatalError("Missing cave button") }
-    let pt = NSPoint(x: rect.midX, y: w.contentView!.bounds.height - rect.midY)
-    for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-        let event = NSEvent.mouseEvent(
+    func passageView(_ root: NSView) -> PassageText? {
+        if let text = root as? PassageText { return text }
+        for child in root.subviews {
+            if let found = passageView(child) { return found }
+        }
+        return nil
+    }
+    func verifyAnchor(_ title: String) -> SuggestionSurface {
+        guard let view = passageView(w.contentView!), let row = view.choiceRow else {
+            fatalError("Missing " + title)
+        }
+        check(
+            view.visibleRect.contains(row.frame),
+            "visible choices for \(title) \(view.visibleRect) \(row.frame) document \(view.frame)")
+        check(row.frame.minY == view.caret.frame.maxY + 6, "below caret for " + title)
+        check(
+            row.frame.minX <= view.caret.frame.midX && row.frame.maxX >= view.caret.frame.midX,
+            "aligned with word for " + title)
+        return row
+    }
+    let choices = verifyAnchor("cave")
+    guard let button = choices.buttons.first(where: { $0.title == "cave" }) else {
+        fatalError("Missing cave button")
+    }
+    let pt = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
+    check(w.contentView!.hitTest(pt) === button, "click reaches the choice")
+    func mouse(_ kind: NSEvent.EventType) -> NSEvent {
+        NSEvent.mouseEvent(
             with: kind, location: pt, modifierFlags: [],
             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil,
             eventNumber: 1, clickCount: 1, pressure: 1)!
-        w.sendEvent(event)
     }
+    NSApp.postEvent(mouse(.leftMouseUp), atStart: true)
+    w.sendEvent(mouse(.leftMouseDown))
     check(m.composer.final == "cave", "clicking cave selects the alternative")
     keys(" ")
     check(m.showingTest && m.trials.last?.chosen == "cave" && m.trials.last?.guess == "came", "cave on Space")
     m.lesson("cave"); m.start(); keys(",;mi")
     m.press("⌘"); keys(" ")
     check(m.showingTest && m.trials.last?.chosen == "cave", "Command then Space accepts cave")
+    m.lesson("inside the cave " + String(repeating: "next word ", count: 12))
+    m.start(); keys(Composer.keys(for: "inside the cave"))
+    render("cave-wrapped")
+    let wrapped = verifyAnchor("wrapped exercise")
+    let passage = passageView(w.contentView!)!
+    let layout = passage.layoutManager!
+    var lineRange = NSRange()
+    _ = layout.lineFragmentRect(forGlyphAt: 0, effectiveRange: &lineRange)
+    let nextLine = layout.lineFragmentRect(forGlyphAt: NSMaxRange(lineRange), effectiveRange: nil)
+    check(nextLine.minY + passage.textContainerOrigin.y >= wrapped.frame.maxY, "next line clears choices")
     m.lesson("water"); m.start(); keys("o;yi")
     waitForFinish(1.4)
     check(!m.done, "short draft stays editable")
@@ -496,15 +530,41 @@ func runChecks(_ app: AppDelegate) {
     check(m.pad == nil, "dismiss without adding a character")
     m.reset()
     m.focusPractice()
+    keys("hil")
+    render("pages")
+    let page = verifyAnchor("paged choices")
+    let pager = page.subviews.compactMap { $0 as? NSButton }.first { $0.toolTip == "Next page of choices" }
+    pager?.performClick(nil)
+    check(m.composer.choice == 6, "click page number to reach fifth choice")
+    m.reset(); m.focusPractice()
+    keys("hillo...hillo ")
+    check(m.currentText == "hello...hello", "free typing resumes after an ellipsis")
+    m.reset(); m.focusPractice()
+    keys("hillo.h"); m.press("⌫"); m.press("⌫")
+    check(m.currentText == "hello", "delete through a period without a dead key")
+    m.reset(); m.focusPractice()
+    keys("hillo--hillo ")
+    let dash = NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: [.option, .shift],
+        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil,
+        characters: "—", charactersIgnoringModifiers: "_", isARepeat: false, keyCode: 27)!
+    keys("hillo"); w.sendEvent(dash); keys("hillo ")
+    check(
+        m.currentText == "hello--hello hello—hello", "free typing resumes after double hyphen and Option dash")
+    m.reset(); m.focusPractice()
     for _ in 0..<15 { keys("hillo ooulk yhil il ; yily ") }
+    keys("ooulk")
     render("scroll")
+    _ = verifyAnchor("scrolled draft")
     check(
         m.currentText.count > 120 && Passage(m).text.hasPrefix(m.currentText),
         "full passage beyond decoder context")
-    m.expanded = true
-    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.4))
-    render("expanded")
-    m.expanded = false
+    for _ in 0..<4 {
+        m.expanded.toggle()
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.4))
+        render(m.expanded ? "expanded" : "scroll")
+        _ = verifyAnchor(m.expanded ? "expanded draft" : "collapsed draft")
+    }
     m.reset()
     let samples = eventTimes.sorted()
     print(
@@ -535,6 +595,7 @@ func runChecks(_ app: AppDelegate) {
     w.sendEvent(optionDown)
     check(m.composer.final == "world" && m.steps.last?.key == "⌥↓", "Option Down cycles")
     steady("small-free", small)
+    _ = verifyAnchor("compact window")
     tapModifier(61, .option)
     steady("small-numbers", small)
     tapModifier(60, .shift)

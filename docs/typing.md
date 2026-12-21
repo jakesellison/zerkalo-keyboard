@@ -23,7 +23,7 @@ Choose **Typing → Typing hand**. In Free typing or a compatible editor, try th
 
 The right-hand keys `, . ; /` can stand for C, X, A and Z. Zerkalo detects which keys you use. Typing on the opposite side pauses suggestions. Keep your usual input source for passwords, terminals and editors that handle text differently.
 
-To type a dash between words, enter two hyphens directly after the first word and keep typing. The editor decides whether to turn `--` into an em dash. A standalone option such as `--help` stays literal.
+To type a dash between words, enter two hyphens directly after the first word and keep typing. The editor decides whether to turn `--` into an em dash. On a US keyboard, Option–Shift–Hyphen inserts an em dash directly. A standalone option such as `--help` stays literal.
 
 ## Shortcuts
 

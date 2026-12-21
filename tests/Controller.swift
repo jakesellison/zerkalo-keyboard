@@ -456,9 +456,30 @@ func exerciseController() {
         type("piuji" + end + " ")
         check(view.string == "perfect" + end + " ", "accept completion before " + end)
     }
+    for mark in [
+        "-", "--", "---", "—", "–", "...", "…", "!!", "?!", "!!--", "—-", "--—", ")", ":", "“", "”", "''", "’",
+    ] {
+        clear()
+        type("hillo" + mark + "hillo ")
+        check(view.string == "hello" + mark + "hello ", "resume typing after " + mark)
+    }
+    for mark in ["–", "—", "…", "”"] {
+        clear()
+        type("piuji")
+        check(!send(mark, 27, [.option, .shift]) && view.string == "perfect", "host inserts " + mark)
+        view.insertText(mark, replacementRange: NSRange(location: NSNotFound, length: 0))
+        type("hillo ")
+        check(view.string == "perfect" + mark + "hello ", "resume after Option punctuation")
+    }
+    clear()
+    type("ypinh"); send("", 125, .option)
+    bar.buttons[1].performClick(nil)
+    type("--hillo ")
+    check(view.string == "typing--hello ", "double hyphen after a candidate click")
     clear()
     type("hillo--,;n you ")
-    check(view.string == "hello--can you " && controller.state.prefix == "can you ",
+    check(
+        view.string == "hello--can you " && controller.state.prefix == "can you ",
         "double hyphen closes a word without disabling the next one")
     clear()
     type("piuji--hillo ")
@@ -876,6 +897,9 @@ func exerciseController() {
     clear()
     type("gessw"); send("", 56, .shift, .flagsChanged); send("", 56, [], .flagsChanged); type(" ")
     check(view.string == "Hello ", "left Shift tap changes case")
+    clear()
+    type("gessw--gessw ")
+    check(view.string == "hello--hello ", "left double hyphen")
     clear()
     type("gessw, wwrsd. ")
     check(view.string == "hello, would. ", "left punctuation")

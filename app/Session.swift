@@ -154,7 +154,7 @@ final class LabModel: ObservableObject {
             }
         }
         // Ordinary digits and unambiguous punctuation also work directly.
-        if !capitalA, key.count == 1, let ch = key.first, ch.isASCII,
+        if !capitalA, key.count == 1, let ch = key.first, ch.isASCII || "–—…‘’“”".contains(ch),
             (ch.isNumber || ch.isPunctuation || ch.isSymbol),
             !settings.typingHand.handles(ch)
         {
@@ -674,6 +674,8 @@ final class LabModel: ObservableObject {
                 scheduleFinish()
             } else if let part = parts.popLast() {
                 composer = part.input; composer.settings = practiceSettings
+                // A dual-use key (such as period/X) stays in the previous draft.
+                if part.mark.isEmpty { composer.back(); composer.restoreChoices() }
                 steps.append(trace(key, composer))
             } else if !history.isEmpty {
                 reopen(key)
@@ -731,6 +733,11 @@ final class LabModel: ObservableObject {
             composer.raw.count < 48
         else { return }
         prediction = ""
+        if exercise.isEmpty && composer.startsAnotherWord(key) {
+            // The next letter resolves ambiguous punctuation, just as in the keyboard.
+            parts.append(Part(input: composer, mark: ""))
+            composer = composer.afterMark("")
+        }
         if capitalA && key == ";" && composer.canStartCapitalA {
             composer.startCapitalA()
         } else {

@@ -4,6 +4,18 @@ import JavaScriptCore
 import Carbon
 import FoundationModels
 
+extension NSEvent {
+    // These Option combinations insert punctuation on a US keyboard.
+    // Check the actual output so shortcuts and other layouts still pass through.
+    var insertsTypographicMark: Bool {
+        guard type == .keyDown, modifierFlags.contains(.option),
+            modifierFlags.intersection([.command, .control]).isEmpty,
+            let characters, characters.count == 1
+        else { return false }
+        return "–—…‘’“”".contains(characters)
+    }
+}
+
 final class Engine {
     static let shared = Engine()
     private static let leftHanded = Engine(hand: .left)
@@ -94,7 +106,7 @@ struct Composer {
     private(set) var afterApostrophe = false
     func afterMark(_ value: String) -> Composer {
         var next = Composer(settings: settings, normal: normal, oneHand: !normal)
-        next.afterApostrophe = value == "'" && final.last?.isLetter == true
+        next.afterApostrophe = (value == "'" || value == "’") && final.last?.isLetter == true
         return next
     }
     func startsAnotherWord(_ text: String) -> Bool {
@@ -273,7 +285,7 @@ struct Composer {
     static let contextLimit = 120
 }
 
-struct Suggestions {
+struct Suggestions: Equatable {
     let words: [String]
     let selected: Int
     var original: Int? = nil

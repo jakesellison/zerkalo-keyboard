@@ -47,6 +47,9 @@ final class PracticeWindow: NSWindow {
             pending = nil
             if event.keyCode == 125 && flags == .option { lab.press("⌥↓"); return }
             if event.keyCode == 48 { super.sendEvent(event); return }
+            if lab.exercise.isEmpty, event.insertsTypographicMark, let text = event.characters {
+                lab.press(text); return
+            }
             if flags.intersection([.command, .control, .option]).isEmpty {
                 switch event.keyCode {
                 case 36, 76: if !event.isARepeat { lab.press("Return") }

@@ -66,7 +66,7 @@ final class ZerkaloController: IMKInputController {
 
 final class InputSession {
     private var padShortcut = PadShortcut()
-    private var wordHyphen = false
+    private var afterWordMark = false
     private(set) var pad: SymbolPad?
 
     private func showPad(_ c: IMKTextInput) {
@@ -94,6 +94,7 @@ final class InputSession {
         // Commit the displayed choice and mark in a single replacement.
         // A literal number never enters the spelling or prediction engine.
         let text = state.raw.isEmpty ? "" : state.final
+        afterWordMark = (!text.isEmpty || clicked) && !state.normal && value.first?.isPunctuation == true
         state = state.afterMark(value)
         clicked = false
         recent.removeAll()
@@ -221,7 +222,7 @@ final class InputSession {
         if active { c.insertText(text + (space ? " " : ""), replacementRange: noRange) }
     }
     func commitComposition(_ sender: Any!) {
-        wordHyphen = false
+        afterWordMark = false
         pad = nil; padShortcut = PadShortcut()
         forecast.clear()
         cancelDeleteTask()
@@ -231,11 +232,11 @@ final class InputSession {
     }
     func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
         guard let e = event, let c = sender as? IMKTextInput else { return false }
-        let followsWordHyphen = wordHyphen
-        if e.type == .keyDown { wordHyphen = false }
+        let followsWord = afterWordMark || clicked
+        if e.type == .keyDown { afterWordMark = false }
         if state.settings.correction == .disabled { return false }
         if IsSecureEventInputEnabled() {
-            wordHyphen = false
+            afterWordMark = false
             pad = nil; padShortcut = PadShortcut(); forecast.clear(); cancelDeleteTask(); clicked = false;
             stopReview(); recent.removeAll(); bar.hide(); state = Composer(settings: state.settings);
             thumb = nil; shiftTap = nil; return false
@@ -358,7 +359,7 @@ final class InputSession {
             state.normal = normal
             return false
         }
-        if flags.contains(.option) {
+        if flags.contains(.option) && !e.insertsTypographicMark {
             if e.keyCode == 125 && !state.normal && !state.raw.isEmpty {
                 state.cycle(); display(c); return true
             }
@@ -426,22 +427,21 @@ final class InputSession {
         }
         guard state.settings.typingHand.handles(ch) else {
             forecast.clear()
-            // Keep both hyphens in the host editor so its smart dash setting
-            // still applies. A standalone --option stays on the literal path.
-            if ch == "-", followsWordHyphen, state.raw.isEmpty, !state.literal, !state.normal {
-                state = Composer(settings: state.settings, oneHand: true)
-                return false
-            }
-            // Commit the selected word, letting the editor insert the delimiter.
-            // Navigation, identifiers and shortcuts still use their own policies.
-            if !state.raw.isEmpty && !state.normal && !state.literal && (ch.isPunctuation || "…—–".contains(ch))
-                && !"@#_".contains(ch)
-            {
-                let next = ch == "'" ? state.afterMark("'") : nil
-                flush(c, acceptCompletion: true)
-                wordHyphen = ch == "-"
-                if let next { state = next }
-                return false
+            // Keep an entire punctuation run in the editor so it can apply
+            // smart dashes and quotes. A standalone --option stays literal.
+            if !state.normal && ch.isPunctuation && !"@#_".contains(ch) {
+                if !state.raw.isEmpty && !state.literal {
+                    let next = state.afterMark(str)
+                    flush(c, acceptCompletion: true)
+                    state = next
+                    afterWordMark = true
+                    return false
+                }
+                if followsWord && state.raw.isEmpty {
+                    state = Composer(settings: state.settings, oneHand: true)
+                    afterWordMark = true
+                    return false
+                }
             }
             if str.rangeOfCharacter(from: .alphanumerics) != nil || "@#_-+".contains(ch) {
                 flush(c, exact: true)

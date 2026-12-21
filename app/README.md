@@ -16,7 +16,7 @@ Adaptive favors missed and corrected words, keys you confused, and pauses betwee
 
 Click anywhere in the passage, choose **Start test** in Guided or **Start** in Free typing, or click a letter on the on-screen keyboard. Command–Return starts, pauses or resumes practice. The caret follows your current word. In Guided, the next keys appear above the passage and correct prefixes follow the target spelling. In Free typing, gray text after the caret previews a completion or next word. Use the expand button above the passage to hide the keyboard and enlarge the passage. The copy button copies the current exercise through the draft, excluding suggestions and upcoming words.
 
-Use the hand selected in **Keyboard → Typing**. For “hello” type **hillo** with your right hand or **gessw** with your left, then press Space. The practice window accepts the selected half of US QWERTY, on-screen keys, Space, Backspace, Escape and the selected hand’s Command and Shift shortcuts. Choose a suggestion below the field or cycle with the selected Command key or Option–Down. The first tap cycles any visible Lab choices. Space accepts the highlighted reading. The last word stays below the keyboard. Backspace can reopen earlier words.
+Use the hand selected in **Keyboard → Typing**. For “hello” type **hillo** with your right hand or **gessw** with your left, then press Space. The practice window accepts the selected half of US QWERTY, on-screen keys, Space, Backspace, Escape and the selected hand’s Command and Shift shortcuts. Click a suggestion under the current word or cycle with the selected Command key or Option–Down. Click the page number to see more choices. The first tap cycles any visible Lab choices. Space accepts the highlighted reading. The last word stays below the keyboard. Backspace can reopen earlier words.
 
 The last guided word usually finishes automatically once the expected key count is reached, even on a miss. There’s one exception. If you pressed the exact keys for the target and a different word ranks first, Practice outlines the target and waits for a choice. For example, `,;mi` can mean “came” or “cave”. Tap Right Command to cycle or click “cave”, then press Space. This keeps the decoder’s first guess measurable. Pressing Space on a different word still finishes the exercise.
 
@@ -33,6 +33,8 @@ The speed chart plots cumulative WPM and raw WPM against active typing time. Bot
 Each missing, extra or substituted key costs one miss. Each erased letter counts as an extra attempt. Backspace itself is free. If a correct prefix becomes the intended word through completion, the suggested ending earns no credit and incurs no penalty. A skipped initial in “should” scores five of six keys. “Save” and “same” use identical keys, so choosing the wrong one still earns all four keys. Scores combine the counts across guided words, giving each key equal weight.
 
 ## Numbers and punctuation
+
+In Free typing, you can keep typing after two hyphens or an em dash without a space. Practice keeps both hyphens. To insert an em dash directly on a US keyboard, press Option–Shift–Hyphen.
 
 In Free typing, click **123** or tap the Option key on your typing side while the passage is active. The smaller legend on each key shows what to press. Tap Shift on the same side for more symbols. Tap Option again to return to letters, or press Space to finish a number. Backspace reopens the word with its punctuation intact. Words containing numbers or marks are excluded from correction training.
 

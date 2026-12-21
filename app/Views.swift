@@ -468,10 +468,10 @@ struct LabView: View {
                     }.lineLimit(1).frame(height: 32)
                     let large = m.expanded && m.pad == nil
                     entry.frame(
-                        height: max(126, min(large ? 650 : 170, bounds.size.height - (large ? 225 : 386)))
+                        height: max(160, min(large ? 684 : 204, bounds.size.height - (large ? 191 : 352)))
                     )
                     .practiceTarget("entry").padding(.top, 12)
-                    Color.clear.frame(height: 54).overlay { Inspector(m: m) }
+                    Color.clear.frame(height: 20)
                     if !large {
                         KeyGuide(m: m).frame(width: 356).practiceTarget("keyboard").transition(.opacity)
                     }
@@ -485,7 +485,7 @@ struct LabView: View {
     }
     var entry: some View {
         VStack(spacing: 0) {
-            PassageView(passage: Passage(m)) { m.focusPractice() }
+            PassageView(passage: Passage(m), pick: m.pick) { m.focusPractice() }
                 .padding(.top, 5)
             HStack(spacing: 8) {
                 if !m.hint.isEmpty {
@@ -697,88 +697,6 @@ struct KeyGuide: View {
     }
 }
 
-// Use the keyboard's four-choice pages and selection indices in Practice.
-// Keep this inside the existing fixed-height slot so the passage never moves.
-struct Inspector: View {
-    @ObservedObject var m: LabModel
-    private let surface = paired(0xfefefe, 0x27282a)
-    private let stroke = paired(0xd1d2d4, 0x444548)
-    private let selection = paired(0x242527, 0xf3f2ed)
-    private let selectedText = paired(0xffffff, 0x212224)
-
-    var body: some View {
-        if m.running, m.pad == nil, let model = m.composer.suggestions {
-            HStack(spacing: 10) {
-                HStack(spacing: 2) {
-                    if model.words.count > 4 {
-                        step(model.page.lowerBound - 1, "chevron.left", "Previous choices")
-                    }
-                    ForEach(model.page, id: \.self) { i in
-                        choice(model, i)
-                    }
-                    if model.words.count > 4 {
-                        step(model.page.upperBound, "chevron.right", "More choices")
-                    }
-                }
-                .padding(5)
-                .background(surface, in: RoundedRectangle(cornerRadius: 11))
-                .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(stroke))
-                .shadow(color: .black.opacity(0.09), radius: 3, y: 1)
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel("Word choices")
-                if let index = m.alternativeTarget, !model.page.contains(index - 2) {
-                    Button {
-                        m.pick(index)
-                    } label: {
-                        Text("Choose “\(m.composer.formatted(m.composer.readings[index]))”")
-                            .lineLimit(1).padding(.horizontal, 6)
-                    }.buttonStyle(QuietButton()).frame(maxWidth: 155).layoutPriority(1)
-                }
-            }
-            .font(.system(size: 12, weight: .medium))
-            .padding(.horizontal, 4)
-        }
-    }
-    private func choice(_ model: Suggestions, _ i: Int) -> some View {
-        let current = model.selected == i
-        let original = model.original == i
-        let label = original ? "As typed" : model.words[i]
-        return Button {
-            m.pick(i + 2)
-        } label: {
-            HStack(spacing: 7) {
-                Text(label).lineLimit(1).truncationMode(.middle)
-                    .font(.system(size: 12, weight: .semibold, design: original ? .monospaced : .default))
-                if current { Image(systemName: "space").font(.system(size: 11, weight: .semibold)) }
-            }
-            .padding(.horizontal, 11).frame(
-                minWidth: current ? 88 : 55, maxWidth: 125, minHeight: 29, maxHeight: 29
-            )
-            .fixedSize(horizontal: true, vertical: false)
-            .foregroundStyle(current ? selectedText : original ? muted : ink)
-            .background(current ? selection : Color.clear, in: RoundedRectangle(cornerRadius: 7))
-            .overlay {
-                if m.alternativeTarget == i + 2 {
-                    RoundedRectangle(cornerRadius: 7).strokeBorder(muted.opacity(0.7)).allowsHitTesting(false)
-                }
-            }
-            .contentShape(Rectangle())
-        }.buttonStyle(.plain).help(model.words[i])
-            .accessibilityLabel(label).accessibilityAddTraits(current ? .isSelected : [])
-            #if LAB_TEST && !SETTINGS_TEST
-                .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { choiceFrames[label] = $0 }
-            #endif
-    }
-    private func step(_ index: Int, _ icon: String, _ title: String) -> some View {
-        let enabled = m.composer.readings.indices.contains(index + 2) && index >= 0
-        return Button {
-            m.pick(index + 2)
-        } label: {
-            Image(systemName: icon).frame(width: 22, height: 28)
-        }.buttonStyle(QuietButton()).disabled(!enabled).opacity(enabled ? 1 : 0.3)
-            .accessibilityLabel(title)
-    }
-}
 struct AttemptList: View {
     @ObservedObject var m: LabModel
     let results: LabResults

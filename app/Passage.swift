@@ -11,6 +11,9 @@ struct Passage: Equatable {
     }
     var segments = [Segment]()
     var caret = 0
+    let choices: Suggestions?
+    let targetIndex: Int?
+    let wordStart: Int
     let running: Bool
     let done: Bool
     let focus: Int
@@ -28,6 +31,8 @@ struct Passage: Equatable {
         let draft = m.composer
         let target = m.target
         let shown = m.visibleDraft
+        choices = running && m.pad == nil && !draft.hasTerminator ? draft.suggestions : nil
+        targetIndex = m.alternativeTarget.map { $0 - 2 }
         if !shown.isEmpty {
             if let target {
                 let correct = zip(target.lowercased(), shown.lowercased()).prefix(while: { $0 == $1 }).count
@@ -40,6 +45,7 @@ struct Passage: Equatable {
             }
         }
         caret = segments.reduce(0) { $0 + $1.text.utf16.count }
+        wordStart = caret - (m.showingPrefix ? shown : draft.shown).utf16.count
         if let target {
             if shown.count < target.count {
                 segments.append(Segment(text: String(target.dropFirst(shown.count)), tone: .current))
@@ -60,14 +66,24 @@ struct Passage: Equatable {
     }
 }
 
+// A height-only change to the clip view need not resize its document.
+// Follow the caret after each step of the expand/collapse animation.
+private final class PassageScroll: NSScrollView {
+    override func layout() {
+        super.layout()
+        (documentView as? PassageText)?.updateViewport()
+    }
+}
+
 struct PassageView: NSViewRepresentable {
     let passage: Passage
+    let pick: (Int) -> Void
     let activate: () -> Void
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scroll = NSScrollView()
+        let scroll = PassageScroll()
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.scrollerStyle = .overlay
@@ -80,12 +96,15 @@ struct PassageView: NSViewRepresentable {
         storage.addLayoutManager(layout)
         layout.addTextContainer(container)
         let view = PassageText(frame: scroll.bounds, textContainer: container)
+        layout.delegate = view
         view.isEditable = false
         view.isSelectable = false
         view.drawsBackground = false
         view.textContainerInset = NSSize(width: 12, height: 10)
         view.autoresizingMask = [.width]
-        view.isVerticallyResizable = true
+        // followCaret sizes the document including the choice row. Automatic
+        // resizing would shrink it back to the last glyph during expansion.
+        view.isVerticallyResizable = false
         view.isHorizontallyResizable = false
         container.widthTracksTextView = true
         view.wantsLayer = true
@@ -96,6 +115,7 @@ struct PassageView: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let view = scroll.documentView as? PassageText else { return }
         view.activate = activate
+        view.pick = pick
         view.render(passage, dark: scheme == .dark, reduceMotion: reduceMotion)
     }
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {
@@ -103,13 +123,55 @@ struct PassageView: NSViewRepresentable {
     }
 }
 
-final class PassageText: NSTextView {
+final class PassageText: NSTextView, NSLayoutManagerDelegate {
+    var pick: ((Int) -> Void)?
+    private(set) var choiceRow: SuggestionSurface?
+    private var lastViewport = CGSize.zero
+
+    // Leave the following line readable. TextKit only moves upcoming text,
+    // so the active line, typing area and keyboard stay put.
+    func layoutManager(
+        _ layoutManager: NSLayoutManager, shouldSetLineFragmentRect rect: UnsafeMutablePointer<NSRect>,
+        lineFragmentUsedRect used: UnsafeMutablePointer<NSRect>,
+        baselineOffset: UnsafeMutablePointer<CGFloat>, in container: NSTextContainer,
+        forGlyphRange range: NSRange
+    ) -> Bool {
+        guard let snapshot, snapshot.running, range.length > 0,
+            NSLocationInRange(
+                snapshot.caret, layoutManager.characterRange(forGlyphRange: range, actualGlyphRange: nil))
+        else { return false }
+        rect.pointee.size.height += 46
+        used.pointee.size.height += 46
+        return true
+    }
+
+    @objc private func choose(_ sender: NSButton) {
+        guard sender.superview === choiceRow, let snapshot,
+            snapshot.choices?.words.indices.contains(sender.tag) == true
+        else { return }
+        pick?(sender.tag + 2)
+    }
+    private func updateChoices() {
+        choiceRow?.removeFromSuperview()
+        choiceRow = nil
+        guard let snapshot, let choices = snapshot.choices, bounds.width > 120 else { return }
+        let row = SuggestionSurface.choices(
+            choices, availableWidth: bounds.width - 32,
+            targetWord: snapshot.targetIndex, owner: self, choose: #selector(choose(_:)),
+            page: #selector(choose(_:)))
+        row.wantsLayer = true
+        row.layer?.shadowColor = NSColor.black.cgColor
+        row.layer?.shadowOpacity = 0.12
+        row.layer?.shadowRadius = 3
+        row.layer?.shadowOffset = CGSize(width: 0, height: -1)
+        addSubview(row)
+        choiceRow = row
+    }
     let caret = CALayer()
     var activate: (() -> Void)?
     private var snapshot: Passage?
     private var darkMode = false
     private var reduceMotion = false
-    private var lastWidth: CGFloat = 0
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var acceptsFirstResponder: Bool { true }
     override func mouseDown(with event: NSEvent) {
@@ -122,19 +184,24 @@ final class PassageText: NSTextView {
     }
     override func layout() {
         super.layout()
+        updateViewport()
+    }
+    func updateViewport() {
         guard let clip = enclosingScrollView?.contentView else { return }
-        if frame.height < clip.bounds.height {
-            setFrameSize(NSSize(width: frame.width, height: clip.bounds.height))
-        }
-        if lastWidth != bounds.width {
-            lastWidth = bounds.width
+        let viewport = CGSize(width: bounds.width, height: clip.bounds.height)
+        if lastViewport != viewport {
+            let resized = lastViewport.width != viewport.width
+            lastViewport = viewport
+            if resized { updateChoices() }
             followCaret()
         }
     }
     func render(_ passage: Passage, dark: Bool, reduceMotion: Bool) {
         guard passage != snapshot || darkMode != dark || self.reduceMotion != reduceMotion else { return }
         let reclick = passage.focus != snapshot?.focus
+        let refresh = passage.choices != snapshot?.choices || passage.targetIndex != snapshot?.targetIndex
         snapshot = passage
+        if refresh { updateChoices() }
         self.reduceMotion = reduceMotion
         darkMode = dark
         let content = NSMutableAttributedString()
@@ -188,10 +255,23 @@ final class PassageText: NSTextView {
         CATransaction.setDisableActions(true)
         caret.frame = CGRect(x: round(x) - 1, y: round(y), width: 2, height: s.expanded ? 32 : 28)
         CATransaction.commit()
-        let height = max(clip.bounds.height, ceil(layout.usedRect(for: container).maxY) + 20)
+        var active = caret.frame
+        if s.running { active.size.height += 46 }
+        if let row = choiceRow {
+            // Align with the active word, just like the input method's marked
+            // range. A long word may already have wrapped to a new line.
+            let first = layout.glyphIndexForCharacter(at: s.wordStart)
+            let start = layout.lineFragmentRect(forGlyphAt: first, effectiveRange: nil)
+            let left =
+                textContainerOrigin.x + (start.minY == line.minY ? layout.location(forGlyphAt: first).x : 0)
+            let fitted = max(8, min(left - 6, bounds.width - row.frame.width - 16))
+            row.setFrameOrigin(NSPoint(x: round(fitted), y: caret.frame.maxY + 6))
+            active = active.union(row.frame)
+        }
+        let height = max(clip.bounds.height, ceil(layout.usedRect(for: container).maxY) + 20, active.maxY + 8)
         if height != frame.height { setFrameSize(NSSize(width: frame.width, height: height)) }
-        if y < clip.bounds.minY || y + line.height > clip.bounds.maxY {
-            scrollToVisible(line.offsetBy(dx: 0, dy: textContainerOrigin.y).insetBy(dx: 0, dy: -5))
+        if active.minY < clip.bounds.minY || active.maxY > clip.bounds.maxY {
+            scrollToVisible(active.insetBy(dx: 0, dy: -6))
         }
     }
 }
