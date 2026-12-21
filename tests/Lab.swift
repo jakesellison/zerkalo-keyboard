@@ -4,6 +4,24 @@ import SwiftUI
 var practiceFrames = [String: CGRect]()
 
 func runChecks(_ app: AppDelegate) {
+    // AppKit can finish activating after the first scheduled test callback.
+    // Let the main queue process the key-window notification before sending input.
+    let deadline = ProcessInfo.processInfo.systemUptime + 3
+    func startWhenFocused() {
+        if app.window.isKeyWindow {
+            runPracticeChecks(app)
+        } else if ProcessInfo.processInfo.systemUptime < deadline {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { startWhenFocused() }
+        } else {
+            print("FAILED Practice needs a focused test window on an active macOS desktop.")
+            exit(1)
+        }
+    }
+    app.show()
+    startWhenFocused()
+}
+
+private func runPracticeChecks(_ app: AppDelegate) {
     let m = app.lab
     let w = app.window!
     func check(_ ok: Bool, _ text: String) {
@@ -54,7 +72,6 @@ func runChecks(_ app: AppDelegate) {
             w.sendEvent(event)
         }
     }
-    w.makeKeyAndOrderFront(nil)
     m.lesson("and a")
     m.start()
     func shiftedSemicolon() {
