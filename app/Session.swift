@@ -196,7 +196,9 @@ final class LabModel: ObservableObject {
     }
     var currentTrials: ArraySlice<Trial> { trials.suffix(position) }
     var showingPrefix: Bool {
-        onTrack && composer.choice == nil && !composer.editingInitial && composer.raw.count < keyHint.count
+        // Backspace can leave the decoder showing literal keys. Guided
+        // still knows the intended prefix until a choice is made.
+        onTrack && composer.choice == nil && composer.raw.count < keyHint.count
     }
     var visibleDraft: String {
         showingPrefix

@@ -398,6 +398,19 @@ func runChecks(_ app: AppDelegate) {
     m.lesson("water"); m.start(); keys("hillo")
     waitForFinish(1.4)
     check(m.showingTest && m.trials.last?.finalHit == false, "incorrect word still ends test")
+    m.lesson("right move the box now"); m.start()
+    keys("uihj")
+    check(
+        Passage(m).segments.first { $0.tone == .miss }?.text == "j",
+        "a wrong fourth key must not turn the three correct keys red")
+    m.press("⌫")
+    check(
+        m.onTrack && m.matchedKeys == 3 && m.nextKey == "h" && m.visibleDraft == "rig"
+            && !Passage(m).segments.contains { $0.tone == .miss },
+        "deleting a slip restores the correct Guided prefix")
+    render("right-edited")
+    keys("hy ")
+    check(m.trials.last?.chosen == "right", "complete the word after an edit")
     m.lesson("inside the cave")
     m.start(); keys(Composer.keys(for: "inside the cave"))
     waitForFinish(1.4)
@@ -405,6 +418,7 @@ func runChecks(_ app: AppDelegate) {
         m.running && m.composer.final == "came" && m.alternativeTarget != nil,
         "an exact mirror collision waits for a choice")
     render("cave")
+    check(!Passage(m).segments.contains { $0.tone == .miss }, "a mirror collision is not a key error")
     func passageView(_ root: NSView) -> PassageText? {
         if let text = root as? PassageText { return text }
         for child in root.subviews {
@@ -442,6 +456,8 @@ func runChecks(_ app: AppDelegate) {
     check(m.composer.final == "cave", "clicking cave selects the alternative")
     keys(" ")
     check(m.showingTest && m.trials.last?.chosen == "cave" && m.trials.last?.guess == "came", "cave on Space")
+    m.lesson("cave now"); m.start(); keys(",;mi ")
+    check(Passage(m).segments.first?.tone == .miss, "a committed wrong word still counts as a miss")
     m.lesson("cave"); m.start(); keys(",;mi")
     m.press("⌘"); keys(" ")
     check(m.showingTest && m.trials.last?.chosen == "cave", "Command then Space accepts cave")

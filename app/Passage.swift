@@ -35,7 +35,11 @@ struct Passage: Equatable {
         targetIndex = m.alternativeTarget.map { $0 - 2 }
         if !shown.isEmpty {
             if let target {
-                let correct = zip(target.lowercased(), shown.lowercased()).prefix(while: { $0 == $1 }).count
+                // A mirrored key can be correct before the decoder has picked
+                // the intended word. Grade the chosen word only after commit.
+                let matchingText = zip(target.lowercased(), shown.lowercased()).prefix(while: { $0 == $1 })
+                    .count
+                let correct = m.onTrack ? shown.count : max(m.matchedKeys, matchingText)
                 if correct > 0 { segments.append(Segment(text: String(shown.prefix(correct)), tone: .typed)) }
                 if correct < shown.count {
                     segments.append(Segment(text: String(shown.dropFirst(correct)), tone: .miss))
