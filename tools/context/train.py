@@ -13,6 +13,9 @@ OUT = ROOT / 'build/context'
 WORDS = ROOT / 'engine/words.txt'
 TATOEBA = OUT / 'eng_sentences.tsv.bz2'
 IRC = OUT / '00007_ubuntu.jsonl.gz'
+MORE_CHAT = OUT / '00006_ubuntu.jsonl.gz'
+BOOKS = OUT / '00000_pg.jsonl.gz'
+SAMPLE_LINES = 1500000
 CHANNELS = {'#ubuntu', '#kubuntu', '#ubuntu-devel', '#ubuntu-motu', '#launchpad',
             '#ubuntu-doc', '#ubuntu-meeting', '#ubuntu-release', '#ubuntu-desktop'}
 FOLD = str.maketrans('qwertasdfgzxcvb', 'poiuy;lkjh/.,mn')
@@ -37,15 +40,32 @@ def sentences():
             cols = line.rstrip().split('\t')
             if len(cols) == 3 and cols[1] == 'eng':
                 yield 'sentences', cols[2]
-    with gzip.open(IRC, 'rt', encoding='utf8') as src:
+    for name, path in [('chat', IRC), ('morechat', MORE_CHAT)]:
+        n = 0
+        with gzip.open(path, 'rt', encoding='utf8') as src:
+            for line in src:
+                doc = json.loads(line)
+                if doc['metadata'].get('channel') not in CHANNELS:
+                    continue
+                for message in doc['text'].splitlines():
+                    match = ADDRESS.match(message)
+                    if match:
+                        yield name, message[match.end():]
+                        n += 1
+                if name == 'morechat' and n >= SAMPLE_LINES:
+                    break
+    n = 0
+    with gzip.open(BOOKS, 'rt', encoding='utf8') as src:
         for line in src:
             doc = json.loads(line)
-            if doc['metadata'].get('channel') not in CHANNELS:
+            if doc['metadata'].get('license') != 'Public Domain':
                 continue
-            for message in doc['text'].splitlines():
-                match = ADDRESS.match(message)
-                if match:
-                    yield 'chat', message[match.end():]
+            for part in re.split(r'[.?!;]|\n\s*\n', doc['text']):
+                if len(part) >= 8:
+                    yield 'books', part.replace('\n', ' ')
+                    n += 1
+            if n >= SAMPLE_LINES:
+                break
 
 def normalized(line):
     if len(line) > 480 or OMIT.search(line):
@@ -119,7 +139,7 @@ def train():
                         sample[j] = item
                     if rng.randrange(60) == 0:
                         sampled[split].append([source, *item])
-        if sum(stats[k] for k in ('chat_lines','sentences_lines')) % 1000000 == 0:
+        if sum(stats[k] for k in ('chat_lines','sentences_lines','books_lines','morechat_lines')) % 1000000 == 0:
             print('Processed', dict(stats), 'unique counts', len(counts), flush=True)
     del seen
     rows = {}
@@ -139,7 +159,7 @@ def train():
         table = rows.setdefault(group[0], {})
         table.setdefault(prefix, [0]*len(group))[group.index(word)] = count
     report = dict(stats)
-    report.update({'sha256': {p.name:digest(p) for p in [TATOEBA, IRC, WORDS]},
+    report.update({'sha256': {p.name:digest(p) for p in [TATOEBA, IRC, MORE_CHAT, BOOKS, WORDS]},
                    'groups':len(by_key), 'ambiguousWords':len(shared),
                    'rows':sum(map(len,rows.values())), 'capPerWordPerSource':CAP})
     def write(name, obj):

@@ -153,7 +153,7 @@ test('bundled rules only select exact dictionary readings on both hands', () => 
         count++;
       }
     }
-    assert.equal(count, 2936);
+    assert.equal(count, 4596);
   }
 });
 

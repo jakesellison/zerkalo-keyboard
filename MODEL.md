@@ -13,7 +13,7 @@ The decoder counts the words that follow each phrase in its bundled examples and
 
 ## Base model and personal choices
 
-The app and input method each carry the same read-only [context model](engine/context.json). It contains 2,936 rules for 210 groups of ambiguous words. For example, after “inside the”, the keys for “came” can resolve to “cave”. The decoder checks up to three preceding words, longest first. A rule can only choose an existing exact reading. Explicit dictionary entries and matching phrase examples have priority.
+The app and input method each carry the same read-only [context model](engine/context.json). It contains 4,596 rules for 252 groups of ambiguous words. For example, after “inside the”, the keys for “came” can resolve to “cave”. The decoder checks up to three preceding words, longest first. A rule can only choose an existing exact reading. Explicit dictionary entries and matching phrase examples have priority.
 
 Free typing can build a personal preference above that table. For example, choose “modes” over “model” three times at the beginning of a fresh passage. With assistance enabled, “modes” can then come first there. A choice after a different word has its own count. If two choices tie, the decoder falls back to its usual ranking. The profile works with Balanced and Bold. Turning off assistance or resetting learning leaves the base model intact.
 

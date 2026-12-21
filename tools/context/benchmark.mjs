@@ -86,7 +86,7 @@ function score(cases, model, left) {
   const candidate = make(words, left, model);
   const report = {};
   for (const [set,items] of Object.entries(cases)) {
-    const results = {all:empty(),sentences:empty(),chat:empty(),usual:empty(),alternative:empty()};
+    const results = {all:empty(),books:empty(),morechat:empty(),sentences:empty(),chat:empty(),usual:empty(),alternative:empty()};
     const perWord = Object.fromEntries([...head.keys()].map(w => [w,empty()]));
     for (const [src, prefix, w, raw, baseline] of items) {
       const result = rank(candidate,raw,prefix,w);
@@ -133,8 +133,9 @@ if (action === 'tune') {
   save('dev-results.json',metrics);
   save('model.json', compile(metrics[0].config));
   save('conservative.json', compile(conservative(metrics)));
-} else if (action === 'conservative') {
-  const config = conservative(load('dev-results.json'));
+} else if (action === 'conservative' || action === 'release') {
+  // Freeze the original development choice when expanding the corpus.
+  const config = action === 'release' ? {strength:24,ratio:2} : conservative(load('dev-results.json'));
   const model = compile(config);
   save('conservative.json',model);
   const test = load('test.json');
@@ -169,5 +170,5 @@ if (action === 'tune') {
   }
   writeFileSync(path('words.csv'),lines.join('\n')+'\n');
 } else {
-  throw Error('Use tune, test or conservative');
+  throw Error('Use tune, test, release or conservative');
 }
