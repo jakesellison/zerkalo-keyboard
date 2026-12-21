@@ -273,6 +273,10 @@ h1 {
   gap: 24px;
   margin-top: 36px;
 }
+.file-note {
+  margin-top: 12px;
+  font-size: 13px;
+}
 .source-link {
   display: inline-flex;
   align-items: center;

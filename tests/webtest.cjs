@@ -78,15 +78,16 @@ const { chromium } = require('playwright'),
       const checkDownload = async (selector) => {
         const link = tab.locator(selector);
         assert.equal(await link.getAttribute('href'), archive);
-        assert.ok(await link.evaluate((a) => a.hasAttribute('download')));
+        assert.equal(await link.getAttribute('download'), 'Zerkalo-0.28.25.zip');
         await link.scrollIntoViewIfNeeded();
         if (live) return;
         const position = await tab.evaluate(() => [location.href, scrollY]);
         const [download] = await Promise.all([tab.waitForEvent('download'), click(selector)]);
-        assert.equal(download.suggestedFilename(), archive.split('/').pop());
+        assert.equal(download.suggestedFilename(), 'Zerkalo-0.28.25.zip');
         assert.equal(await download.failure(), null);
         assert.deepEqual(await tab.evaluate(() => [location.href, scrollY]), position);
       };
+      assert.match(await tab.innerText('.file-note'), /3 MB ZIP · Notarized by Apple/);
       await checkDownload('nav .navlink');
       await checkDownload('#store');
       await checkDownload('#mac a[download]');

@@ -1,13 +1,14 @@
 <h1>Set up Zerkalo</h1>
 <p class="lead">For Apple silicon Macs running macOS 26 or later, with an English US QWERTY keyboard.</p>
 <h2 id="install">Install Zerkalo</h2>
-<p><a href="__DOWNLOAD__" download>Download the ZIP</a>, unzip it and move Zerkalo to Applications. Open Zerkalo from Applications.</p>
+<p><a href="__DOWNLOAD__" download="__FILENAME__">Download the ZIP</a>, unzip it and move Zerkalo to Applications. Open Zerkalo from Applications.</p>
 <details class="checksum">
  <summary>Verify the download</summary>
  <p>Zerkalo 0.28.25 public beta · Apple silicon · ZIP · 3.0 MB</p>
  <p>Red Ducks Studio signed the app and keyboard. Apple notarized both. <a href="https://github.com/jakesellison/zerkalo-keyboard/tree/v0.28.25">View the source for this release</a>.</p>
- <p>To check the file, run this command in Terminal from your Downloads folder.</p>
- <code>shasum -a 256 Zerkalo-0.28.25-arm64-notarized.zip</code>
+ <p>Wait for your browser to finish downloading. Chrome may temporarily show “Unconfirmed” or a name ending in .crdownload.</p>
+ <p>To check the finished ZIP, run this command in Terminal from your Downloads folder. If the file has a different name, substitute that name below.</p>
+ <code>shasum -a 256 __FILENAME__</code>
  <p>The SHA-256 checksum should match this value.</p>
  <code>f7e2849b8984a005dffbcc9db8b080f50ee97cef31c82cf152f81d7b45ec34c7</code>
 </details>

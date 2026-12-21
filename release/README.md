@@ -28,7 +28,7 @@ The Worker serves 0.26.0, 0.27.0 and 0.28.25 from `build/cloud-0.28.25/notarized
 The current source tag is `v0.28.25`. The previous `v0.26.0` tag preserves the layout used to build the earlier preview. At that tag the decoder and data live in `build/` and the app script is `build-lab.sh`. On the main branch these moved to `engine/` and `build-app.sh`. Formatting changes affect byte comparisons. To check the notarized ZIP, run the following in a clone with tags and give the downloaded file’s actual path.
 
 ```sh
-python3 tools/check-preview.py "$HOME/Downloads/Zerkalo-0.28.25-arm64-notarized.zip"
+python3 tools/check-preview.py "$HOME/Downloads/Zerkalo-0.28.25.zip"
 ```
 
 This verifies the archive checksum and compares the two copies of the packaged JavaScript, vocabulary, credits and (from 0.27.0) context model against the tag. It does not execute the app or establish bit-for-bit reproducibility of the compiled Swift executables.
