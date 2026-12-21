@@ -14,12 +14,14 @@ struct Passage: Equatable {
     let choices: Suggestions?
     let targetIndex: Int?
     let wordStart: Int
+    let guided: Bool
     let running: Bool
     let done: Bool
     let focus: Int
     let expanded: Bool
     var text: String { segments.map(\.text).joined() }
     init(_ m: LabModel) {
+        guided = !m.exercise.isEmpty
         running = m.running
         done = m.done
         expanded = m.expanded
@@ -233,6 +235,18 @@ final class PassageText: NSTextView {
         followCaret()
         needsLayout = true
     }
+    // On a long first line the panel docks below the visible text. Clip
+    // a later line as a whole instead of covering just a few of its words.
+    private var textBottom: CGFloat? {
+        didSet { if oldValue != textBottom { needsDisplay = true } }
+    }
+    override func draw(_ dirtyRect: NSRect) {
+        guard let textBottom else { super.draw(dirtyRect); return }
+        NSGraphicsContext.saveGraphicsState()
+        NSBezierPath(rect: NSRect(x: 0, y: 0, width: bounds.width, height: textBottom)).addClip()
+        super.draw(dirtyRect)
+        NSGraphicsContext.restoreGraphicsState()
+    }
     private func followCaret() {
         guard let s = snapshot, let layout = layoutManager, let container = textContainer,
             bounds.width > 1, let clip = enclosingScrollView?.contentView
@@ -246,8 +260,8 @@ final class PassageText: NSTextView {
         CATransaction.setDisableActions(true)
         caret.frame = CGRect(x: round(x) - 1, y: round(y), width: 2, height: s.expanded ? 32 : 28)
         CATransaction.commit()
-        // The choice row floats above the next line. Keep a stable scroll
-        // margin at the bottom so opening it never reflows or scrolls text.
+        // Reserve the same scroll margin whether the picker is open or closed.
+        var clipTextAt: CGFloat?
         var active = caret.frame
         if s.running { active.size.height += choiceGap + SuggestionSurface.singleRowHeight }
         if let row = choiceRow {
@@ -258,9 +272,37 @@ final class PassageText: NSTextView {
             let left =
                 textContainerOrigin.x + (start.minY == line.minY ? layout.location(forGlyphAt: first).x : 0)
             let fitted = max(8, min(left - 6, bounds.width - row.frame.width - 16))
-            row.setFrameOrigin(NSPoint(x: round(fitted), y: caret.frame.maxY + choiceGap))
+            var top = caret.frame.maxY + choiceGap
+            if s.guided {
+                var lineRange = NSRange()
+                _ = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: &lineRange)
+                let next = NSMaxRange(lineRange)
+                if next < layout.numberOfGlyphs {
+                    // Prefer a completed line. On the first line use the
+                    // space after the last whole row that fits instead.
+                    if caret.frame.minY >= row.frame.height {
+                        top = max(0, caret.frame.minY - row.frame.height - choiceGap)
+                    } else {
+                        let limit = clip.bounds.height - row.frame.height - choiceGap
+                        var i = next
+                        while i < layout.numberOfGlyphs {
+                            var range = NSRange()
+                            let box = layout.lineFragmentUsedRect(forGlyphAt: i, effectiveRange: &range)
+                            let bottom = textContainerOrigin.y + box.maxY
+                            guard bottom <= limit, NSMaxRange(range) > i else {
+                                clipTextAt = textContainerOrigin.y + box.minY
+                                break
+                            }
+                            top = ceil(bottom) + 2
+                            i = NSMaxRange(range)
+                        }
+                    }
+                }
+            }
+            row.setFrameOrigin(NSPoint(x: round(fitted), y: top))
             active = active.union(row.frame)
         }
+        textBottom = clipTextAt
         let height = max(clip.bounds.height, ceil(layout.usedRect(for: container).maxY) + 20, active.maxY + 8)
         if height != frame.height { setFrameSize(NSSize(width: frame.width, height: height)) }
         if active.minY < clip.bounds.minY || active.maxY > clip.bounds.maxY {

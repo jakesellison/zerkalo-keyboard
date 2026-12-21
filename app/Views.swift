@@ -138,12 +138,16 @@ struct RootView: View {
                             $0.animation = nil
                         }
                         Spacer()
+                        if m.page == .typing && !m.keyboard.enabled {
+                            Button(m.keyboard.label, action: m.openSetup)
+                                .buttonStyle(Action(primary: true)).settingsTarget("setup-header")
+                        }
                         if m.page == .practice && !m.exercise.isEmpty {
                             Button {
                                 showSaving.toggle()
                             } label: {
                                 Label(
-                                    m.saveTests ? "Saving to History" : "Saving off",
+                                    m.saveTests ? "History on" : "History off",
                                     systemImage: m.saveTests ? "clock.badge.checkmark" : "clock"
                                 )
                                 .padding(.horizontal, 7).fixedSize()
@@ -152,7 +156,19 @@ struct RootView: View {
                                     Toggle("Save completed tests", isOn: $m.saveTests)
                                         .toggleStyle(.switch).controlSize(.small)
                                     Text(
-                                        "Keep guided keys, timings and suggestions on this Mac. Free typing stays out of History."
+                                        "History saves individual keys, timing and suggestions from Guided tests on this Mac. Free typing stays out of History."
+                                    )
+                                    .caption().fixedSize(horizontal: false, vertical: true)
+                                    Divider()
+                                    Text(
+                                        m.settings.learn
+                                            ? "Practice learning is on" : "Practice learning is off"
+                                    )
+                                    .fontWeight(.medium)
+                                    Text(
+                                        m.settings.learn
+                                            ? "Corrections can teach Zerkalo even with History off."
+                                            : "Practice won’t add new patterns. Change this in Typing."
                                     )
                                     .caption().fixedSize(horizontal: false, vertical: true)
                                 }.frame(width: 252).padding(16)
@@ -240,15 +256,37 @@ struct RootView: View {
             }.padding(.leading, sidebar ? 0 : 8).padding(.trailing, 8)
             HStack(spacing: 7) {
                 Spacer()
-                Button(action: m.openSetup) {
-                    HStack(spacing: 7) {
-                        Circle().fill(m.keyboard == .active ? mint : muted).frame(width: 6, height: 6)
-                        Text(m.keyboard.label)
-                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
-                    }.frame(height: 30).contentShape(Rectangle())
-                }.buttonStyle(.plain).help("Keyboard setup")
+                if m.page != .typing || m.keyboard.enabled {
+                    Button(action: m.openSetup) {
+                        HStack(spacing: 7) {
+                            Circle().fill(m.keyboard == .active ? mint : muted).frame(width: 6, height: 6)
+                            Text(m.keyboard.label)
+                            Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
+                        }.frame(height: 30).contentShape(Rectangle())
+                    }.buttonStyle(.plain).help("Keyboard setup")
+                }
             }.caption().frame(height: 32).padding(.trailing, 19)
         }.background(shell).foregroundStyle(ink).tint(ink)
+            .disabled(m.settingsUnavailable)
+            .overlay {
+                if m.settingsUnavailable {
+                    VStack(spacing: 16) {
+                        Text("Zerkalo couldn’t read your settings").font(.title2)
+                        Text(
+                            "Typing assistance is paused to protect your app rules. Restore settings.json in Finder, then try again."
+                        ).frame(width: 360).multilineTextAlignment(.center)
+                        HStack {
+                            Button("Show in Finder") {
+                                NSWorkspace.shared.activateFileViewerSelecting([Settings.file])
+                            }.buttonStyle(Action())
+                            Button("Try again") {
+                                m.readSettings()
+                                if !m.settingsUnavailable { m.refreshPractice() }
+                            }.buttonStyle(Action(primary: true))
+                        }
+                    }.frame(maxWidth: .infinity, maxHeight: .infinity).background(canvas)
+                }
+            }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
                 _ in m.updateSource()
             }
@@ -647,7 +685,10 @@ struct AttemptList: View {
     @ObservedObject var m: LabModel
     let results: LabResults
     let session: Bool
-    @State private var filter = AttemptFilter.all
+    @State private var selectedFilter: AttemptFilter?
+    private var filter: AttemptFilter {
+        selectedFilter ?? .initial(for: results, session: session)
+    }
     @State private var page = 0
     var body: some View {
         let rows = filter.rows(in: results.trials, newestFirst: session)
@@ -659,7 +700,9 @@ struct AttemptList: View {
                 Text("\(rows.count)").caption().monospacedDigit()
                 if guided {
                     FieldMenu(title: "Filter attempts", value: filter.rawValue, width: 115) {
-                        Picker("Show attempts", selection: $filter) {
+                        Picker(
+                            "Show attempts", selection: Binding(get: { filter }, set: { selectedFilter = $0 })
+                        ) {
                             ForEach(AttemptFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                         }.labelsHidden().pickerStyle(.inline)
                     }.onChange(of: filter) { _, _ in page = 0 }

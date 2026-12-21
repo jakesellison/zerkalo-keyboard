@@ -71,12 +71,24 @@ struct Settings: Codable, Equatable {
         URL.applicationSupportDirectory.appending(path: "Zerkalo Keyboard/settings.json")
     }
     static func read(from url: URL = file) throws -> Settings {
-        if !FileManager.default.fileExists(atPath: url.path) { return Settings() }
-        var settings = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: url))
+        let data: Data
+        do { data = try Data(contentsOf: url) } catch CocoaError.fileReadNoSuchFile { return Settings() }
+        var settings = try JSONDecoder().decode(Settings.self, from: data)
         if settings.learnedAssistance == nil { settings.learnedAssistance = settings.learn }
         return settings
     }
+    // Never process an excluded editor with defaults if its rules are unreadable.
+    static func keyboard(for editor: String?, from url: URL = file) -> Settings {
+        do { return try read(from: url).forApp(editor) } catch {
+            var bypass = Settings()
+            bypass.correction = .disabled
+            bypass.prediction = .off
+            return bypass
+        }
+    }
     func save(to url: URL = file) throws {
+        // Protect the original even if the file changed while the app was open.
+        _ = try Self.read(from: url)
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONEncoder().encode(self).write(to: url, options: .atomic)

@@ -145,7 +145,6 @@ struct ResultContent: View {
         HStack(spacing: 12) {
             metric("WPM", stats.wpm).help("Correct words, including spaces. Five characters count as one word.")
             if !stats.guided.isEmpty {
-                metric("Raw WPM", stats.rawWPM).help("All accepted words, including misses.")
                 metric("Word accuracy", stats.accuracy(false)).help(
                     "Share of labeled words matching their targets.")
                 let keys = stats.keyScore
@@ -153,9 +152,14 @@ struct ResultContent: View {
             } else {
                 metric("Words", String(stats.trials.count))
             }
-            metric("Time", stats.elapsed).help("Active typing time, excluding pauses.")
-            metric("Keys saved", "\(stats.trials.reduce(0){$0+$1.saved})")
         }
+        HStack(spacing: 18) {
+            if !stats.guided.isEmpty {
+                Text("Raw WPM  \(stats.rawWPM)").help("All accepted words, including misses.")
+            }
+            Text("Time  \(stats.elapsed)").help("Active typing time, excluding pauses.")
+            Text("Keys saved  \(stats.trials.reduce(0){$0+$1.saved})")
+        }.caption().monospacedDigit()
         if stats.wpm != "—" {
             SpeedChart(samples: stats.speeds, session: session) { trial in m.selected = trial }
         }
@@ -167,7 +171,7 @@ struct ResultContent: View {
                 Spacer()
                 let tricky = stats.misses.prefix(5)
                 if !tricky.isEmpty {
-                    Button("Review tricky words") {
+                    Button(tricky.count == 1 ? "Practice 1 word" : "Practice \(tricky.count) words") {
                         m.requestLesson(tricky.joined(separator: " "))
                     }.buttonStyle(Action()).help(tricky.joined(separator: ", "))
                 }
@@ -194,13 +198,13 @@ struct ResultContent: View {
                 "The first key you needed where your typing went off track, including corrected attempts.")
         }
         Divider()
-        AttemptList(m: m, results: stats, session: session).id(session)
+        AttemptList(m: m, results: stats, session: session).id(session ? nil : stats.trials.first?.id)
     }
     func metric(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(label).caption().lineLimit(1)
             Text(value).font(.system(size: 26, weight: .medium)).monospacedDigit()
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 10)
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 2)
     }
 }
 struct Preferences: View {

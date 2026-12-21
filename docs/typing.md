@@ -6,11 +6,13 @@ The [Mac preview](https://zerkalo.ai/#mac) requires Apple silicon and macOS 26 o
 
 1. For an update, switch to your usual input source and quit Zerkalo with Command–Q.
 2. Unzip the download, move Zerkalo to Applications and open it. [Practice](../app/README.md) works without installing the keyboard.
-3. For typing in other apps, choose **Zerkalo → Keyboard Setup**. Choose **Install Keyboard** or **Update Keyboard**. Click **Register Keyboard** if offered.
+3. For typing in other apps, click **Set up keyboard** at the top of Typing or choose **Zerkalo → Keyboard Setup**. Choose **Install Keyboard** or **Update Keyboard**. Click **Register Keyboard** if offered.
 4. In **System Settings → Keyboard → Text Input → Edit**, click **+**, search for Zerkalo under English and add it. Select Zerkalo in the menu bar input menu. Keep your usual keyboard available.
 5. If a source is missing or an older version is still running, save your work, log out and back in.
 
 To uninstall, switch to your usual input source and remove Zerkalo in Keyboard settings. Quit Zerkalo. In Finder, remove only Zerkalo.app from Applications and `~/Library/Input Methods/`. Log out and back in. [Local preferences and practice files](../PRIVACY.md) remain on your Mac.
+
+If Zerkalo can’t read your settings, the keyboard passes input through so a damaged file cannot override an app exclusion. Use **Show in Finder** to locate `settings.json`, restore a working copy and click **Try again**. Switch away from Zerkalo and back to reload the keyboard. Moving the file aside starts fresh with default settings, so recreate any exclusions before enabling Zerkalo again.
 
 ## First words
 

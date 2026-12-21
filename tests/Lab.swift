@@ -253,6 +253,11 @@ func runChecks(_ app: AppDelegate) {
     check(
         m.misses == ["typing", "adaptive"] && m.results.accuracy(true) == "75%"
             && m.results.accuracy(false) == "88%", "aggregate scores")
+    check(AttemptFilter.initial(for: m.results, session: false) == .missed, "test opens with misses")
+    check(AttemptFilter.initial(for: m.results, session: true) == .all, "session keeps all attempts")
+    check(
+        AttemptFilter.initial(for: LabResults(trials: []), session: false) == .all,
+        "never default to empty misses")
     check(AttemptFilter.missed.rows(in: m.trials, newestFirst: true).map(\.target) == ["typing"], "miss filter")
     check(
         AttemptFilter.recovered.rows(in: m.trials, newestFirst: true).map(\.target) == ["adaptive"],
@@ -487,7 +492,11 @@ func runChecks(_ app: AppDelegate) {
         check(
             view.visibleRect.contains(row.frame),
             "visible choices for \(title) \(view.visibleRect) \(row.frame) document \(view.frame)")
-        check(row.frame.minY == view.caret.frame.maxY + 6, "below caret for " + title)
+        if m.exercise.isEmpty || title == "cave" {
+            check(row.frame.minY == view.caret.frame.maxY + 6, "below caret for " + title)
+        } else {
+            check(!row.frame.intersects(view.caret.frame), "clear of active line for " + title)
+        }
         check(
             row.frame.minX <= view.caret.frame.midX && row.frame.maxX >= view.caret.frame.midX,
             "aligned with word for " + title)
@@ -525,8 +534,8 @@ func runChecks(_ app: AppDelegate) {
     _ = layout.lineFragmentRect(forGlyphAt: 0, effectiveRange: &lineRange)
     let nextLine = layout.lineFragmentRect(forGlyphAt: NSMaxRange(lineRange), effectiveRange: nil)
     check(
-        wrapped.frame.intersects(nextLine.offsetBy(dx: 0, dy: passage.textContainerOrigin.y)),
-        "choices float over the following line")
+        !wrapped.frame.intersects(nextLine.offsetBy(dx: 0, dy: passage.textContainerOrigin.y)),
+        "first-line choices leave the next line readable")
     // The screenshot showed a full line of blank space after the active row.
     m.lesson(
         "the lights went down and the crowd fell silent somewhere behind the curtain a single voice began to sing"
@@ -546,7 +555,8 @@ func runChecks(_ app: AppDelegate) {
     check(passage.choiceRow == nil, "no choices after the first key")
     let initialLines = linePositions()
     keys("omi"); render("spacing-open")
-    _ = verifyAnchor("middle line")
+    let middle = verifyAnchor("middle line")
+    check(middle.frame.maxY <= passage.caret.frame.minY, "cover only earlier text")
     check(linePositions() == initialLines, "opening choices keeps passage still")
     m.press("⌫"); m.press("⌫"); m.press("⌫")
     render("spacing-closed")
@@ -768,6 +778,27 @@ func runChecks(_ app: AppDelegate) {
     check(
         copy.forApp("test.editor").correction == .disabled && copy.forApp("other").correction == .balanced,
         "per-app preferences")
+    let savedOptions = m.settings
+    let damagedURL = m.reportsFolder.appending(path: "preferences-test.json")
+    check(Settings.keyboard(for: nil, from: damagedURL).correction == .balanced, "first launch")
+    try! config.save(to: damagedURL)
+    let validPrefs = try! Data(contentsOf: damagedURL)
+    let damaged = Data("{".utf8)
+    try! damaged.write(to: damagedURL)
+    let bypass = Settings.keyboard(for: "test.editor", from: damagedURL)
+    check(bypass.correction == .disabled && bypass.prediction == .off, "unreadable rules bypass all input")
+    m.readSettings(from: damagedURL)
+    check(m.settingsUnavailable && !m.running, "show recovery and pause")
+    check(
+        (try? config.save(to: damagedURL)) == nil && (try? Data(contentsOf: damagedURL)) == damaged,
+        "prevent overwriting unreadable settings")
+    try! validPrefs.write(to: damagedURL)
+    m.readSettings(from: damagedURL)
+    check(
+        !m.settingsUnavailable && m.settings.forApp("test.editor").correction == .disabled,
+        "retry reloads exclusions")
+    check(Settings.keyboard(for: "other", from: damagedURL).correction == .balanced, "restore other apps")
+    m.settings = savedOptions
     let lines = PracticeDeck.pairs.flatMap(\.lines)
     check(Set(lines).count == 200 && lines.count == 200, "unique practice library")
     var unavailable = Set<String>()

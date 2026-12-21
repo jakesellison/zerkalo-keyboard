@@ -38,10 +38,9 @@ final class ZerkaloController: IMKInputController {
         session.stopReview()
         session.bar.hide()
         session = InputSession()
-        let settings = (try? Settings.read()) ?? Settings()
-        (settings.appearance ?? .system).apply()
         let editor = (sender as? IMKTextInput)?.bundleIdentifier() ?? client()?.bundleIdentifier()
-        session.state.settings = settings.forApp(editor)
+        session.state.settings = Settings.keyboard(for: editor)
+        (session.state.settings.appearance ?? .system).apply()
         if editor == "studio.redducks.ZerkaloLab" || editor == "studio.redducks.ZerkaloLab.Private" {
             session.state.settings.correction = .disabled
         }

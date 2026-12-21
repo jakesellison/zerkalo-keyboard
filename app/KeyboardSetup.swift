@@ -65,7 +65,9 @@ struct SetupView: View {
                     "Install the keyboard for your Mac account. You choose when to turn it on in Keyboard Settings."
                 )
             } else if m.keyboard == .missing {
-                Text("Run the Zerkalo installer for this Mac account, then reopen Zerkalo.")
+                Text(
+                    "This build is for Practice. Download Zerkalo from zerkalo.ai to install the keyboard, or follow the source build instructions in CONTRIBUTING.md."
+                )
             } else if m.keyboard == .unregistered {
                 Text(
                     "macOS hasn’t found the keyboard yet. Click Register Keyboard to make it available in Keyboard Settings."

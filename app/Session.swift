@@ -60,6 +60,7 @@ final class LabModel: ObservableObject {
             }
         }
     }
+    @Published private(set) var settingsUnavailable = false
     @Published var issue: String?
     @Published var vocabulary = ""
     private var savedWords = ""
@@ -301,7 +302,8 @@ final class LabModel: ObservableObject {
         exercise = selection.text
         collection = mode
         expanded = selection.length == 4
-        do { settings = try Settings.read(); loadWords() } catch { issue = error.localizedDescription }
+        readSettings()
+        loadWords()
         preparePassage()
         updateSource()
         if issue == nil { refreshPractice() }
@@ -309,7 +311,8 @@ final class LabModel: ObservableObject {
     }
     func showWelcomeIfNeeded(defaults: UserDefaults) {
         // Existing users who have already seen setup keep their normal launch.
-        guard issue == nil, !keyboard.enabled, !defaults.bool(forKey: "sawKeyboardSetup") else { return }
+        guard !settingsUnavailable, issue == nil, !keyboard.enabled, !defaults.bool(forKey: "sawKeyboardSetup")
+        else { return }
         openWelcome()
     }
     func openWelcome() {
@@ -388,7 +391,7 @@ final class LabModel: ObservableObject {
     private var learningGeneration = 0
     func refreshPractice() {
         learningGeneration += 1
-        guard !testing, saveTests, settings.learn else { return }
+        guard !testing, !settingsUnavailable, saveTests, settings.learn else { return }
         let request = learningGeneration, folder = reportsFolder, cutoff = settings.forgetPracticeBefore
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let profiles = PracticeLearning.profiles(in: folder, after: cutoff)
@@ -401,7 +404,19 @@ final class LabModel: ObservableObject {
             }
         }
     }
+    func readSettings(from url: URL = Settings.file) {
+        do {
+            let restored = try Settings.read(from: url)
+            settings = restored
+            settingsUnavailable = false
+        } catch {
+            learningGeneration += 1
+            settingsUnavailable = true
+            pause()
+        }
+    }
     func forgetCorrections() {
+        guard !settingsUnavailable else { return }
         learningGeneration += 1
         settings.practiceProfiles = nil
         settings.forgetPracticeBefore = Date()
@@ -423,8 +438,10 @@ final class LabModel: ObservableObject {
     }
     func saveSettings() {
         (settings.appearance ?? .system).apply()
-        if CommandLine.arguments.contains("--lab-test") { return }
-        do { try settings.save() } catch { issue = error.localizedDescription }
+        guard !testing, !settingsUnavailable else { return }
+        do { try settings.save() } catch {
+            if (try? Settings.read()) == nil { readSettings() } else { issue = error.localizedDescription }
+        }
     }
     func loadWords() {
         guard !CommandLine.arguments.contains("--lab-test") else { return }
@@ -546,7 +563,7 @@ final class LabModel: ObservableObject {
         return value
     }
     func start() {
-        guard page == .practice, !running, pendingLesson == nil else { return }
+        guard !settingsUnavailable, page == .practice, !running, pendingLesson == nil else { return }
         if !exercise.isEmpty && (done || !started) && !canBeginTest() { return }
         if done { lesson(exercise) }
         if !settings.learn && !exercise.isEmpty { canTrainTest = false }

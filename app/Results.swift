@@ -101,6 +101,9 @@ extension Composer {
 
 enum AttemptFilter: String, CaseIterable {
     case all = "All words", missed = "Missed", recovered = "Recovered"
+    static func initial(for results: LabResults, session: Bool) -> Self {
+        !session && results.guided.contains { $0.finalHit == false } ? .missed : .all
+    }
     func rows(in trials: [Trial], newestFirst: Bool) -> [Trial] {
         let rows = trials.filter { t in
             switch self {

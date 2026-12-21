@@ -117,7 +117,7 @@ struct KeyGuide: View {
                             .system(size: small || key.count > 1 ? 10.5 : 14, weight: .medium))
                         if let detail = symbol != nil ? key : mirror {
                             Text(verbatim: detail.uppercased()).font(.system(size: 10, weight: .medium))
-                                .opacity(0.65)
+                                .opacity(0.75)
                         }
                     }
                 }

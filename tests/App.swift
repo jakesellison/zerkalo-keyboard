@@ -50,7 +50,9 @@ func runChecks(_ app: AppDelegate) {
     let original = model.settings
     model.settings.appearance = .dark
     model.settings.useLearnedCorrections = false
+    model.keyboard = .missing
     checkPreferences("zerkalo-settings.png")
+    precondition(practiceFrames["setup-header"] != nil, "Setup remains available after skipping Welcome")
     precondition(
         practiceFrames["switch-Smart Caps"] != nil && practiceFrames["switch-Learn from Practice"] != nil
             && practiceFrames["switch-Learned assistance"] != nil)
