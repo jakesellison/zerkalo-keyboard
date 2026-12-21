@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>Zerkalo @VERSION@@LABEL@</title>
+  <welcome file="Welcome.rtf"/>
+  <conclusion file="Finish.rtf"/>
+  <options customize="never" require-scripts="false" hostArchitectures="arm64"/>
+  <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false"/>
+  <volume-check>
+    <allowed-os-versions><os-version min="26.0"/></allowed-os-versions>
+  </volume-check>
+  <choices-outline><line choice="zerkalo"/></choices-outline>
+  <choice id="zerkalo" title="Zerkalo" visible="false">
+    <pkg-ref id="studio.redducks.pkg.ZerkaloLab"/>
+    <pkg-ref id="studio.redducks.pkg.Zerkalo"/>
+  </choice>
+  <pkg-ref id="studio.redducks.pkg.ZerkaloLab" version="@VERSION@" onConclusion="none">#ZerkaloLab.pkg</pkg-ref>
+  <pkg-ref id="studio.redducks.pkg.Zerkalo" version="@KEYBOARD@" onConclusion="none">#Zerkalo.pkg</pkg-ref>
+</installer-gui-script>

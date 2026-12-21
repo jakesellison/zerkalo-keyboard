@@ -1,0 +1,34 @@
+#!/bin/zsh
+set -eu
+cd "${0:a:h}"
+name="Applications/Zerkalo"
+args=(-O)
+sources=(Lab/*.swift)
+if [[ "${1:-}" == "--evaluate" ]]; then
+  name="Private/Practice Evaluation"
+  args=(-O -D EVALUATE tools/Evaluate.swift)
+elif [[ "${1:-}" == "--test-app" ]]; then
+  name="Private/App Tests"
+  args=(-D LAB_TEST -D SETTINGS_TEST tests/App.swift)
+elif [[ "${1:-}" == "--test" ]]; then
+  name="Private/Lab Tests"
+  args=(-D LAB_TEST tests/Lab.swift)
+elif [[ -n "${1:-}" ]]; then
+  echo "Usage: ./build-lab.sh [--test-app|--test|--evaluate]" >&2
+  exit 1
+fi
+app="build/$name.app/Contents"
+mkdir -p "$app/MacOS" "$app/Resources" build/cache
+cp Lab/Info.plist "$app/"
+if [[ "$name" == Private/* ]]; then
+  /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier studio.redducks.ZerkaloLabTests" "$app/Info.plist"
+fi
+cp build/{engine.js,words.txt,Credits.txt} src/Zerkalo.icns "$app/Resources"
+menu=src/ZerkaloTemplate.imageset
+tiffutil -cathidpicheck "$menu/ZerkaloTemplate.png" "$menu/ZerkaloTemplate@2x.png" -out "$app/Resources/ZerkaloTemplate.tiff"
+swiftc -module-cache-path build/cache src/Core.swift src/Settings.swift "${sources[@]}" "${args[@]}" -o "$app/MacOS/Zerkalo"
+codesign --force -s - --options runtime "build/$name.app"
+codesign --verify --strict "build/$name.app"
+if [[ "$name" == Private/* ]]; then
+  "$app/MacOS/Zerkalo" --lab-test
+fi

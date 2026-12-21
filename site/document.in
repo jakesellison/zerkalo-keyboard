@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__ · Zerkalo for Mac</title>
+<link rel="canonical" href="https://zerkalo.ai/__PAGE__">
+<link rel="icon" href="__ICON__">
+<style>
+__STYLES__
+.document{max-width:660px;padding-block:clamp(46px,8vw,100px)}
+.document h1{font-size:clamp(38px,5vw,58px)}
+.document .lead{font-size:clamp(18px,2.25vw,22px);margin-top:22px;text-wrap:pretty}
+.document h2{font-size:23px;margin:42px 0 13px;letter-spacing:-.025em}
+.document p{font-size:17px;line-height:1.6;margin-top:14px;color:#44464e}
+.document b{color:var(--ink);font-weight:550}
+.document a{color:var(--blue);overflow-wrap:anywhere}
+.document a:hover{text-decoration:underline}
+.document aside{border-top:1px solid var(--line);padding-top:23px;margin-top:48px;font-size:14px;color:var(--soft)}
+footer{border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header><nav class="wrap">
+<a href="/" class="brand"><img width="35" height="35" alt="" src="__MARK__">Zerkalo</a>
+<a href="/privacy">Privacy</a><a href="/support">Support</a>
+<a href="/#mac" class="navlink">Download</a>
+</nav></header>
+<main class="document wrap">
+__CONTENT__
+<aside>Using the earlier voice app? <a href="/__PAGE__?product=voice">View Zerkalo Voice __LINK__</a></aside>
+</main>
+<footer class="wrap"><a href="/">Zerkalo for Mac</a><a href="/privacy">Privacy</a><a href="/support">Support</a><a href="mailto:hello@redducks.studio">Contact</a></footer>
+</body>
+</html>

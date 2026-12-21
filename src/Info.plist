@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Zerkalo</string>
+<key>CFBundleDisplayName</key><string>Zerkalo</string>
+<key>CFBundleExecutable</key><string>Zerkalo</string>
+<key>CFBundleIdentifier</key><string>studio.redducks.inputmethod.Zerkalo</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleShortVersionString</key><string>0.26.0</string>
+<key>CFBundleVersion</key><string>46</string>
+<key>NSPrincipalClass</key><string>NSApplication</string>
+<key>LSMinimumSystemVersion</key><string>26.0</string>
+<key>LSUIElement</key><true/>
+<key>CFBundleIconFile</key><string>Zerkalo</string>
+<key>InputMethodConnectionName</key><string>studio.redducks.inputmethod.Zerkalo_Connection</string>
+<key>InputMethodServerControllerClass</key><string>ZerkaloController</string>
+<key>TISInputSourceID</key><string>studio.redducks.inputmethod.Zerkalo</string>
+<key>TISIntendedLanguage</key><string>en</string>
+<key>tsInputMethodCharacterRepertoireKey</key><array><string>Latn</string></array>
+<key>tsInputMethodIconFileKey</key><string>ZerkaloTemplate.tiff</string>
+</dict></plist>

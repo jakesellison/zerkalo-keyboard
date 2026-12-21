@@ -1,0 +1,47 @@
+from pathlib import Path
+import base64
+import html
+import json
+import subprocess
+
+p = Path(__file__).resolve().parent
+b = p.parent / 'build'
+
+
+def svg(name):
+    return 'data:image/svg+xml;base64,' + base64.b64encode((p / name).read_bytes()).decode()
+
+
+# Compute the examples with the shipping decoder without sending the full
+# dictionary and typing engine to every visitor.
+script = (b / 'engine.js').read_text() + """
+const decoder=makeDecoder(require('fs').readFileSync('words.txt','utf8').trim());
+const matches={};
+for(const context of ['hello','I']){
+ const [,,first,second]=decoder.decode('ooulk',context+' ',false,true,true);
+ if([first,second].sort().join(',')!=='world,would')throw Error('Review the story examples');
+ matches[context]=first;
+}
+console.log(JSON.stringify(matches));
+"""
+matches = subprocess.check_output(['node', '-'], input=script, cwd=b, text=True)
+if json.loads(matches) != {'hello': 'world', 'I': 'would'}:
+    raise ValueError('The decoder ranking changed. Update the story before publishing.')
+s = (p / 'home.in').read_text()
+for tag, name in {'STYLES': 'style.css', 'STORY_CSS': 'story.css',
+                  'WEAVE': 'weave.js', 'STORY': 'story.js'}.items():
+    s = s.replace('__' + tag + '__', (p / name).read_text())
+s = s.replace('__MATCHES__', matches.strip())
+s = s.replace('__CREDITS__', html.escape((b / 'Credits.txt').read_text()))
+s = s.replace('__ICON__', svg('Zerkalo-Icon.svg')).replace('__MARK__', svg('Zerkalo-Ink.svg'))
+(p / 'index.html').write_text(s)
+
+for name, title in [('privacy', 'Privacy'), ('support', 'Support')]:
+    template = (p / 'document.in').read_text()
+    values = dict(TITLE=title, PAGE=name, CONTENT=(p / (name+'.in')).read_text(),
+                  LINK='privacy policy' if name=='privacy' else 'support',
+                  STYLES=(p / 'style.css').read_text(), ICON=svg('Zerkalo-Icon.svg'),
+                  MARK=svg('Zerkalo-Ink.svg'))
+    for tag, value in values.items():
+        template = template.replace('__'+tag+'__', value)
+    (p / (name+'.html')).write_text(template)
