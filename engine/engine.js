@@ -644,6 +644,12 @@ function makeDecoder(words, leftHand = false) {
     }
     return [...options].slice(0, 2);
   }
+  // Only restore an omitted apostrophe for unambiguous negative contractions.
+  // Keep real words such as "cant" and "wont" intact.
+  const negatives = new Set([
+    'doesnt', 'didnt', 'dont', 'isnt', 'arent', 'wasnt', 'werent', 'havent',
+    'hasnt', 'hadnt', 'shouldnt', 'couldnt', 'wouldnt', 'mustnt', 'neednt',
+  ]);
   function decode(raw, prefix, normal, oneHand, mac = false, previous = '', learnRepairs = true) {
     const result = readings(raw, prefix, normal, oneHand, mac);
     if (!mac || normal || raw.length < 2 || /[A-Z]/.test(raw.slice(1))) return result;
@@ -743,6 +749,11 @@ function makeDecoder(words, leftHand = false) {
     ) {
       const extra = practiceOptions(key).map(format);
       if (extra.length) options = [...new Set([word, ...extra, ...options])];
+    }
+    const plain = word.toLowerCase();
+    if (negatives.has(plain) && signature(plain) === key) {
+      const contraction = word.slice(0, -1) + "'" + word.slice(-1);
+      return [contraction, contraction, ...new Set([contraction, ...options])];
     }
     return [shown, word, ...options];
   }

@@ -34,8 +34,8 @@ func runChecks(_ app: AppDelegate) {
     func steady(_ name: String, _ baseline: [String: CGRect]) {
         render(name)
         check(
-            baseline.count == 21 && practiceFrames.count == baseline.count,
-            "all 18 keys, keyboard, action and field measured")
+            baseline.count == 81 && practiceFrames.count == baseline.count,
+            "all 78 keys, keyboard, action and field measured")
         for (key, frame) in baseline {
             check(
                 practiceFrames[key] == frame,
@@ -69,6 +69,18 @@ func runChecks(_ app: AppDelegate) {
         m.currentText == "And A" && m.results.keyScore == KeyScore(correct: 4, total: 4),
         "Shift-semicolon practices the A key \(m.currentText.debugDescription) \(m.results.keyScore) focus \(w.isKeyWindow)"
     )
+    m.reset(); m.lesson("can"); m.start()
+    let capitalC = NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: .shift,
+        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil,
+        characters: "<", charactersIgnoringModifiers: ",", isARepeat: false, keyCode: 43)!
+    w.sendEvent(capitalC); keys(";n ")
+    check(
+        m.currentText == "Can" && m.results.keyScore == KeyScore(correct: 3, total: 3),
+        "Shift comma scores as C")
+    m.reset(); m.lesson(""); m.start()
+    keys("koilny koiln’y ")
+    check(m.currentText == "doesn't doesn’t", "contractions in Free typing")
     m.reset(); m.lesson(LabModel.passage)
     render("home")
     for state in KeyboardSetup.allCases {
@@ -130,7 +142,11 @@ func runChecks(_ app: AppDelegate) {
     m.lesson("hello world this is a test")
     render("warmup")
     let baseline = practiceFrames
-    print("Target frames", baseline["entry"] as Any, baseline["h"] as Any)
+    check(
+        baseline["q"]!.minX < baseline["a"]!.minX && baseline["a"]!.minX < baseline["z"]!.minX,
+        "staggered Mac rows")
+    check(baseline["Space"]!.width > 5 * baseline["h"]!.width, "full-width Mac space bar")
+    check(baseline["keyboard"]!.contains(baseline["⌫"]!), "delete within keyboard")
     check(NSApp.appearance == nil, "system override removed")
     check(!m.running && m.trials.isEmpty, "initially idle")
     m.press("h")
@@ -141,6 +157,9 @@ func runChecks(_ app: AppDelegate) {
     keys("h")
     check(m.onTrack && m.nextKey == "i", "correct prefix shows next key")
     steady("first", baseline)
+    m.flash = "h"
+    render("mirror")
+    m.flash = ""
     keys("illo ")
     steady("committed", baseline)
     check(m.trials.first?.chosen == "hello", "physical keys")
@@ -262,7 +281,12 @@ func runChecks(_ app: AppDelegate) {
     m.forgetCorrections()
     m.reset()
     m.saveTests = false
+    m.settings.useLearnedCorrections = false
     for _ in 0..<3 { m.lesson("taxi"); m.start(); keys("y;,i ") }
+    check(
+        m.settings.activeProfile == nil && m.settings.practiceCounts?["Right"]?.count == 3,
+        "learn corrections with assistance disabled")
+    m.settings.useLearnedCorrections = true
     check(m.settings.activeProfile?.substitutions["x,"] != nil, "guided learning without History")
     m.forgetCorrections()
     m.lesson("taxi"); m.start(); keys("y;"); m.pause(); m.settings.learn = false
@@ -711,6 +735,7 @@ func runChecks(_ app: AppDelegate) {
     check(m.keyHint == "gessw", "left-hand hints refresh on a settings change")
     render("left")
     check(practiceFrames["g"] != nil, "left-hand guide is available")
+    m.flash = "c"; render("mirror-left"); m.flash = ""
     m.start()
     keys("f")
     m.press("⌫")

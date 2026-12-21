@@ -68,7 +68,10 @@ func runChecks(_ app: AppDelegate) {
         capture(.words, "dictionary-empty" + suffix)
         model.vocabulary = "Zerkalo\nRed Ducks\nCan we meet on Friday?"
         capture(.words, "dictionary" + suffix)
-        aligned(["dictionary-editor", "dictionary-save", "dictionary-forget", "switch-Learn corrections"])
+        aligned([
+            "dictionary-editor", "dictionary-save", "dictionary-forget", "switch-Learn corrections",
+            "switch-Learned assistance",
+        ])
         precondition(model.dirty)
         model.vocabulary = ""
         model.settings.rules = []

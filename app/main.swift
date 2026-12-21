@@ -54,10 +54,12 @@ final class PracticeWindow: NSWindow {
                 switch event.keyCode {
                 case 36, 76: if !event.isARepeat { lab.press("Return") }
                 case 49: if !event.isARepeat { lab.press("Space") }
-                case 41
-                where flags.contains(.shift) && lab.composer.canStartCapitalA
-                    && (event.characters == ":" || event.characters == ";"):
-                    lab.press(";", capitalA: true)
+                case 41, 43:
+                    if let initial = lab.composer.shiftedInitial(event) {
+                        lab.press(initial, shiftedInitial: true)
+                    } else if let text = event.characters {
+                        lab.press(text)
+                    }
                 case 51: lab.press("⌫")
                 case 53: lab.press("Esc")
                 default: if let text = event.characters { lab.press(text) }

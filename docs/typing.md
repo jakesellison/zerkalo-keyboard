@@ -37,7 +37,7 @@ Tap modifiers on the side you selected. The app receiving text must forward modi
 | Change the previous word | Press Space again within two seconds |
 | Insert a literal second space | Shift–Space |
 | Toggle the initial capital | Shift while the word is underlined |
-| Type a capital A with your right hand | Shift + `;` at the start of a word |
+| Start a word with A or C using your right hand | Shift + `;` for A or Shift + `,` for C. Escape keeps the literal symbol. |
 | Restore the original after a correction | Shift within two seconds of Space |
 | Accept the gray next word | Command when a next word appears |
 | Reopen the previous word | Delete its trailing space |
@@ -49,6 +49,8 @@ If you see a suggestion with a gray ending, Space accepts the entire word. For e
 **Typing** controls corrections, next words, panel visibility and shortcuts. Careful prioritizes exact matches, Balanced handles common mistakes, and Bold allows more repairs. **App rules** overrides these preferences for a chosen editor. Set corrections to Off to bypass the keyboard there.
 
 **Dictionary** accepts personal words and sample phrases. Names keep their capitalization. A single word on a line sets a default. For words that share keys, put example phrases on separate lines. For example, `lets go` favors “lets” at the start, `okay lets` favors it after “okay”, and `two sets` favors “sets” after “two”. Both readings stay available. Remove the examples to restore the usual ranking. The input menu’s **Edit Personal Words** command opens the same file. See [how learning works](../MODEL.md) and [how to clear saved data](../PRIVACY.md).
+
+In **Dictionary**, turn **Learn corrections** on to build a profile from Practice. Turn **Learned assistance** off to keep practicing without applying that profile. Standard corrections and personal dictionary entries still work.
 
 ## Numbers and punctuation
 
@@ -62,4 +64,4 @@ Tap and release **Right Option (⌥)** by itself to see the key map. In left-han
 
 - Tap **Shift** on the same side to cycle through two more pages of symbols and back to digits. Press a mark to insert it and return to letters.
 - Digits keep the pad open. Periods, commas, colons, slashes and hyphens between digits return you to the digits page. **Space** adds a space and closes the pad. **Option** or **Esc** closes it without inserting anything.
-- With your right hand, tap Option and type `yu.i` for **12.3**. Type `hillo`, tap Option and press `n` for **hello!**. For **doesn't**, type `koiln`, tap Option, then type `my` and press Space.
+- With your right hand, tap Option and type `yu.i` for **12.3**. Type `hillo`, tap Option and press `n` for **hello!**. For **doesn't**, type `koilny` and press Space. Zerkalo supplies the apostrophe. You can also type `koiln`, tap Option, then type `my` and press Space.

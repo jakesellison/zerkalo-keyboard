@@ -115,14 +115,25 @@ struct Composer {
     }
     // Case is a display/commit choice. Keep the decoder's keys and ranking intact.
     private(set) var uppercaseInitial: Bool?
-    private(set) var shiftedA = false
-    var originalKeys: String { shiftedA && raw.hasPrefix(";") ? ":" + raw.dropFirst() : raw }
-    var canStartCapitalA: Bool { settings.typingHand == .right && raw.isEmpty && !normal && !literal }
-    mutating func startCapitalA() {
-        guard canStartCapitalA else { return }
-        shiftedA = true
+    private(set) var shiftedSymbol: String?
+    var originalKeys: String {
+        guard let shiftedSymbol, !raw.isEmpty else { return raw }
+        return shiftedSymbol + raw.dropFirst()
+    }
+    func shiftedInitial(_ event: NSEvent) -> String? {
+        guard settings.typingHand == .right, raw.isEmpty, !normal, !literal,
+            event.modifierFlags.contains(.shift)
+        else { return nil }
+        switch (event.keyCode, event.characters) {
+        case (41, ":"), (41, ";"): return ";"
+        case (43, "<"), (43, ","): return ","
+        default: return nil
+        }
+    }
+    mutating func startCapital(_ key: String) {
+        shiftedSymbol = key == "," ? "<" : ":"
         uppercaseInitial = true
-        append(";")
+        append(key)
     }
     func formatted(_ word: String) -> String {
         guard let uppercaseInitial, let first = word.first, first.isLetter else { return word }
@@ -159,7 +170,9 @@ struct Composer {
         contextual = false
         choice = nil
         engine.usePractice(settings.activeProfile)
-        readings = raw.isEmpty ? [] : engine.decode(raw, prefix, normal, oneHand, previous, settings.learn)
+        readings =
+            raw.isEmpty
+            ? [] : engine.decode(raw, prefix, normal, oneHand, previous, settings.useLearnedCorrections)
         if !normal && readings.count >= 3 {
             if settings.correction == .careful, final != raw,
                 physicalKeys(final).lowercased() != raw.lowercased()
@@ -193,6 +206,8 @@ struct Composer {
             readings = [ending, ending, ending] + readings.dropFirst(2).filter { $0 != ending }
             if !readings.dropFirst(2).contains(raw) { readings.append(raw) }
         }
+        // A bare comma is punctuation unless the user explicitly asked for C.
+        if raw == ",", shiftedSymbol == "<" { readings = ["c", "c", "c", raw] }
         includeOriginal()
     }
     // Keep literal keys reachable on page one, after the leading choices.
@@ -203,7 +218,7 @@ struct Composer {
     }
     mutating func append(_ text: String) {
         if let base = editBase, editingInitial {
-            raw = physicalKeys(base)
+            raw = editKeys(base)
             editingInitial = false
         }
         let previous = choice == nil && editBase == nil ? shown : ""
@@ -227,14 +242,19 @@ struct Composer {
             includeOriginal()
         }
     }
+    // A supplied apostrophe has no physical key in this draft. Explicit
+    // punctuation is committed separately by the host or Free typing.
+    private func editKeys(_ text: String) -> String {
+        physicalKeys(text.filter { $0 != "'" && $0 != "’" })
+    }
     // Delete exactly one visible character. Decoding the shorter sequence
     // immediately can put the erased suffix right back in the editor.
     mutating func back() {
         hasTerminator = false
         let before = shown
         let shorter = String(before.dropLast())
-        raw = raw.count == before.count ? String(raw.dropLast()) : physicalKeys(shorter)
-        if raw.isEmpty { uppercaseInitial = nil; shiftedA = false }
+        raw = raw.count == before.count ? String(raw.dropLast()) : editKeys(shorter)
+        if raw.isEmpty { uppercaseInitial = nil; shiftedSymbol = nil }
         editBase = shorter.isEmpty ? nil : shorter
         editingInitial = true
         choice = nil
@@ -276,7 +296,7 @@ struct Composer {
         } else {
             prefix = ""; oneHand = false
         }
-        uppercaseInitial = nil; shiftedA = false; afterApostrophe = false
+        uppercaseInitial = nil; shiftedSymbol = nil; afterApostrophe = false
         raw = ""; readings = []; choice = nil; editBase = nil; editingInitial = false; deferredChoices = false;
         nearbyWord = nil
         revealed = false; contextual = false; hasTerminator = false

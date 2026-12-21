@@ -48,7 +48,11 @@ Select a word in History or Results to replay its recorded steps. Press play, dr
 
 When the same slip appears in multiple tests among the last twelve, History offers a drill starting with that word. **Exercises → Practice a key** lets you pick any of the fifteen keys for your hand for eight words using that key. The keycap pairs its physical key with the letter on the opposite side. Drill words come from a bundled vocabulary and the selected target.
 
+The keyboard guide uses a US MacBook layout. The shaded keys belong to your typing hand. Pressing a key lights it up and gives its mirror a softer highlight. On the right, Shift + comma starts a word with C and Shift + semicolon starts one with A.
+
 ## Learning in Free typing
+
+**Dictionary → Learned assistance** applies patterns from your practice history. Leave it off with **Learn corrections** on to measure your typing without personalized corrections. This also applies to the system keyboard when you focus an editor.
 
 With **Dictionary → Learn corrections** on, the counter next to the word count tracks corrections from this run. Pick a suggestion and press Space, fix a single mistyped letter with Backspace, or label an attempt in **Review word**. An exact word, a guess accepted without a correction, an ambiguous edit or a word containing an opposite-hand letter cannot teach a new slip. You can reopen a word with Backspace to withdraw its contribution. Selecting the counter opens Dictionary.
 

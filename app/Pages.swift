@@ -296,7 +296,20 @@ struct DictionaryView: View {
                     .disabled(!m.dirty || m.vocabulary.count > 20000).settingsTarget("dictionary-save")
             }
             Divider().padding(.vertical, 6)
-            toggle("Learn corrections", "Only during guided tests and Free typing.", $m.settings.learn)
+            toggle(
+                "Learn corrections", "Learn from Guided and Free typing on this Mac.",
+                Binding(
+                    get: { m.settings.learn },
+                    set: { value in
+                        var settings = m.settings
+                        settings.learnedAssistance = settings.useLearnedCorrections
+                        settings.learn = value
+                        m.settings = settings
+                    }))
+            Divider()
+            toggle(
+                "Learned assistance", "Use your learned patterns in Practice and other apps.",
+                $m.settings.useLearnedCorrections)
             Divider()
             let hand = m.settings.typingHand.rawValue
             let stats = m.settings.practiceCounts?[hand] ?? PracticeCounts()

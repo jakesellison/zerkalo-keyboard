@@ -427,7 +427,8 @@ struct LabView: View {
                                         !m.settings.learn
                                             ? "Learning off"
                                             : n == 0
-                                                ? "Learning from corrections"
+                                                ? (m.settings.useLearnedCorrections
+                                                    ? "Learning from corrections" : "Learning · Assistance off")
                                                 : "\(n) \(n==1 ? "correction":"corrections") counted")
                                 }.font(.system(size: 12)).padding(.horizontal, 6)
                             }.buttonStyle(QuietButton())
@@ -468,12 +469,13 @@ struct LabView: View {
                     }.lineLimit(1).frame(height: 32)
                     let large = m.expanded && m.pad == nil
                     entry.frame(
-                        height: max(160, min(large ? 684 : 204, bounds.size.height - (large ? 191 : 352)))
+                        height: max(136, min(large ? 684 : 204, bounds.size.height - (large ? 191 : 383)))
                     )
                     .practiceTarget("entry").padding(.top, 12)
-                    Color.clear.frame(height: 20)
+                    Color.clear.frame(height: 16)
                     if !large {
-                        KeyGuide(m: m).frame(width: 356).practiceTarget("keyboard").transition(.opacity)
+                        KeyGuide(m: m).frame(maxWidth: 700).frame(height: 212).practiceTarget("keyboard")
+                            .transition(.opacity)
                     }
                     shortcuts.frame(height: 24).padding(.top, 14)
                 }.frame(maxWidth: m.expanded ? 980 : 760).padding(.horizontal, 24)
@@ -634,66 +636,6 @@ struct GuideKeyStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.opacity(configuration.isPressed ? 0.8 : 1).offset(
             y: configuration.isPressed ? 1 : 0)
-    }
-}
-
-struct KeyGuide: View {
-    @ObservedObject var m: LabModel
-    @Environment(\.accessibilityReduceMotion) var reduced
-    var body: some View {
-        let rows = PracticeDeck.layout(m.settings.typingHand)
-        let next = m.nextKey
-        let done = m.done
-        let pressed = m.flash.lowercased()
-        return VStack(spacing: 6) {
-            ForEach(rows.indices, id: \.self) { i in
-                HStack(spacing: 6) {
-                    ForEach(rows[i].indices, id: \.self) { j in
-                        let key = rows[i][j]
-                        let symbol = m.pad?.output(String(key))
-                        cap(
-                            String(key), PracticeDeck.mirrors[key]?.uppercased() ?? "", next, done, pressed,
-                            symbol: symbol)
-                    }
-                }.padding(.leading, CGFloat(i * 14)).padding(.trailing, CGFloat((2 - i) * 14))
-            }
-            HStack(spacing: 6) {
-                if m.pad != nil {
-                    cap("⇧", "", next, done, pressed).frame(width: 63).help("Next group of symbols")
-                } else {
-                    cap("⌘", "", next, done, pressed).frame(width: 63).help(
-                        "Cycle choices or accept the next word")
-                }
-                cap("Space", "", next, done, pressed)
-                cap("⌫", "", next, done, pressed).frame(width: 63)
-            }.padding(.horizontal, 14)
-        }
-    }
-    private func cap(
-        _ key: String, _ mirror: String, _ next: String, _ done: Bool, _ pressed: String, symbol: String? = nil
-    ) -> some View {
-        let down = pressed == key.lowercased()
-        let detail = symbol == nil ? mirror.uppercased() : key.uppercased()
-        let hint = next == key
-        return Button {
-            m.tapKey(key)
-        } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(verbatim: symbol ?? (key == "Space" ? key : key.uppercased())).font(
-                    .system(size: key == "Space" ? 13 : 16, weight: .semibold, design: .rounded))
-                if !detail.isEmpty {
-                    Text(verbatim: detail).font(.system(size: 12, weight: .medium)).opacity(0.70)
-                }
-            }.foregroundColor(down || hint ? canvas : ink)
-                .frame(maxWidth: .infinity).frame(height: 40)
-                .background(down ? muted : hint ? ink : keySurface, in: RoundedRectangle(cornerRadius: 7))
-                .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(keyRim))
-                .background(RoundedRectangle(cornerRadius: 7).fill(keyShadow).offset(y: 1.5))
-        }.buttonStyle(GuideKeyStyle())
-            .animation(reduced || down ? nil : .easeOut(duration: 0.09), value: down)
-            .disabled((done && key != "⌫") || (key == "⌘" && !m.settings.useThumb))
-            .practiceTarget(key == "⇧" || key == "⌘" ? "modifier" : key).accessibilityLabel(
-                (symbol ?? key) + " " + detail)
     }
 }
 

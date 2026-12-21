@@ -405,8 +405,8 @@ final class InputSession {
         guard let str = e.characters, str.count == 1, let ch = str.lowercased().first else {
             commitComposition(sender); return false
         }
-        if state.canStartCapitalA && e.keyCode == 41 && flags.contains(.shift) && (str == ":" || str == ";") {
-            state.startCapitalA()
+        if let initial = state.shiftedInitial(e) {
+            state.startCapital(initial)
             display(c)
             return true
         }

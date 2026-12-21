@@ -147,9 +147,15 @@ func exerciseController() {
     type("ni,y")
     check(send("", 53) && view.string == "ni,y", "literal after learned substitution")
     clear()
-    controller.state.settings.learn = false
+    controller.state.settings.useLearnedCorrections = false
+    check(controller.state.settings.learn && controller.state.settings.activeProfile == nil, "learning only")
     type("ni,y ")
-    check(view.string == "ni,y ", "practice off")
+    check(view.string == "ni,y ", "assistance off")
+    clear()
+    controller.state.settings.learn = false
+    controller.state.settings.useLearnedCorrections = true
+    type("ni,y ")
+    check(view.string == "next ", "saved assistance without new learning")
     clear()
     controller.state.settings.learn = true
     controller.state.settings.correction = .careful
@@ -157,6 +163,38 @@ func exerciseController() {
     check(view.string == "ni,y ", "careful bypasses practice")
     clear()
     controller.state.settings = Settings()
+    check(send("<", 43, .shift) && view.string == "C", "Shift comma is capital C")
+    type(";n ")
+    check(view.string == "Can ", "continue a word after capital C")
+    clear()
+    send("<", 43, .shift); type(" ")
+    check(view.string == "C ", "single capital C")
+    tapShift()
+    check(view.string == "< ", "undo keeps actual shifted symbol")
+    clear()
+    send("<", 43, .shift)
+    check(send("", 53) && view.string == "<", "Escape keeps less than")
+    clear()
+    type("hillo")
+    check(!send("<", 43, .shift) && view.string == "hello", "literal less than after a word")
+    clear()
+    controller.state.normal = true
+    check(!send("<", 43, .shift), "ordinary two-handed less than")
+    clear()
+    for (keys, expected) in [
+        ("koilny", "doesn't"), ("koiln'y", "doesn't"), ("koiln’y", "doesn’t"), ("koilny.", "doesn't."),
+        ("koilny!", "doesn't!"),
+    ] {
+        type(keys + " hillo ")
+        check(view.string == expected + " hello ", "contraction and next word " + keys)
+        clear()
+    }
+    type("koilny ")
+    check(send("", 51) && view.string == "doesn't", "reopen contraction")
+    check(send("", 51) && view.string == "doesn'", "remove final letter only")
+    type("y ")
+    check(view.string == "doesn't ", "retype after inserted apostrophe")
+    clear()
     check(send(":", 41, .shift) && view.string == "A", "shifted semicolon is capital A")
     type("nk ")
     check(view.string == "And ", "capitalize A word")

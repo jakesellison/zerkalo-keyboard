@@ -1,6 +1,6 @@
 # How Zerkalo learns
 
-Zerkalo builds a personal correction profile on this Mac. The keyboard uses that profile when you focus an editor. All updates to it come from Practice.
+Zerkalo builds a personal correction profile on this Mac. In Dictionary, **Learn corrections** controls whether Practice updates the profile. **Learned assistance** controls whether Practice and the keyboard use it. Turning off assistance preserves your profile and leaves standard corrections and personal dictionary entries available. The keyboard loads changes when you focus an editor.
 
 ## From keys to words
 

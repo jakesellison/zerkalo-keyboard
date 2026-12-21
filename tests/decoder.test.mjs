@@ -75,3 +75,15 @@ test('an unrelated third rival keeps a spelling repair uncertain', () => {
   assert.equal(result[1], 'lih;li.i');
   for (const word of ['legalize', 'legalise', 'legalese']) assert.ok(result.slice(2).includes(word));
 });
+
+test('missing apostrophes in negative contractions keep literal alternatives', () => {
+  for (const [decoder, keys] of [[right, 'koilny'], [left, 'dwesbt']]) {
+    const result = decoder.decode(keys, '', false, true, true);
+    assert.equal(result[1], "doesn't");
+    assert.ok(result.slice(2).includes('doesnt'));
+    assert.ok(result.slice(2).includes(keys));
+  }
+  const custom = makeDecoder(words);
+  custom.setWords('doesnt');
+  assert.equal(accept(custom, 'koilny'), 'doesnt');
+});

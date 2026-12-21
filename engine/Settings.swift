@@ -51,11 +51,17 @@ struct Settings: Codable, Equatable {
     var undoShift = true
     var symbolShortcut: Bool?
     var learn = true
+    // Migrate the old combined switch once. Training and use are independent thereafter.
+    var learnedAssistance: Bool?
+    var useLearnedCorrections: Bool {
+        get { learnedAssistance ?? learn }
+        set { learnedAssistance = newValue }
+    }
     var practiceCounts: [String: PracticeCounts]?
     var practiceProfiles: [String: PracticeProfile]?
     var forgetPracticeBefore: Date?
     var activeProfile: PracticeProfile? {
-        guard learn, correction == .balanced || correction == .bold else { return nil }
+        guard useLearnedCorrections, correction == .balanced || correction == .bold else { return nil }
         let base = practiceProfiles?[typingHand.rawValue]
         return practiceCounts?[typingHand.rawValue]?.applying(to: base) ?? base
     }
@@ -65,7 +71,9 @@ struct Settings: Codable, Equatable {
     }
     static func read(from url: URL = file) throws -> Settings {
         if !FileManager.default.fileExists(atPath: url.path) { return Settings() }
-        return try JSONDecoder().decode(Settings.self, from: Data(contentsOf: url))
+        var settings = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: url))
+        if settings.learnedAssistance == nil { settings.learnedAssistance = settings.learn }
+        return settings
     }
     func save(to url: URL = file) throws {
         try FileManager.default.createDirectory(

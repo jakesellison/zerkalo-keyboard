@@ -135,7 +135,7 @@ final class LabModel: ObservableObject {
         steps.append(trace(key, composer))
     }
 
-    private func symbolKey(_ key: String, capitalA: Bool) -> Bool {
+    private func symbolKey(_ key: String, shiftedInitial: Bool) -> Bool {
         if key == "⌥" {
             forecast.clear(); prediction = ""; reviewUntil = 0; hint = ""
             flash = ""
@@ -154,7 +154,7 @@ final class LabModel: ObservableObject {
             }
         }
         // Ordinary digits and unambiguous punctuation also work directly.
-        if !capitalA, key.count == 1, let ch = key.first, ch.isASCII || "–—…‘’“”".contains(ch),
+        if !shiftedInitial, key.count == 1, let ch = key.first, ch.isASCII || "–—…‘’“”".contains(ch),
             (ch.isNumber || ch.isPunctuation || ch.isSymbol),
             !settings.typingHand.handles(ch)
         {
@@ -643,14 +643,14 @@ final class LabModel: ObservableObject {
             self.commit("Auto")
         }
     }
-    func press(_ key: String, source: String = "keyboard", capitalA: Bool = false) {
+    func press(_ key: String, source: String = "keyboard", shiftedInitial: Bool = false) {
         guard running, page == .practice, !done, !IsSecureEventInputEnabled() else { return }
-        if exercise.isEmpty && symbolKey(key, capitalA: capitalA) { return }
+        if exercise.isEmpty && symbolKey(key, shiftedInitial: shiftedInitial) { return }
         guard
             (key.count == 1 && "abcdefghijklmnopqrstuvwxyz;,./".contains(key.lowercased()))
                 || ["Space", "Esc", "⌘", "⇧", "⌫", "⌥↓", "Return"].contains(key)
         else { return }
-        record(capitalA ? "Shift + ;" : key, source: source)
+        record(shiftedInitial ? "Shift + " + key : key, source: source)
         if key == "Return" && !lastDraft { return }
         // Let a guided test finish even if it crosses the session limit.
         if trials.count >= 500 && exercise.isEmpty && key != "⌫" {
@@ -738,8 +738,8 @@ final class LabModel: ObservableObject {
             parts.append(Part(input: composer, mark: ""))
             composer = composer.afterMark("")
         }
-        if capitalA && key == ";" && composer.canStartCapitalA {
-            composer.startCapitalA()
+        if shiftedInitial && (key == ";" || key == ",") && composer.raw.isEmpty {
+            composer.startCapital(key)
         } else {
             composer.append(key)
         }
