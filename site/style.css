@@ -269,7 +269,31 @@ h1 {
 }
 .actions {
   justify-content: center;
+  gap: 24px;
   margin-top: 36px;
+}
+.source-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #4a4c52;
+}
+.source-link svg {
+  stroke: none;
+  fill: currentColor;
+}
+.source-link:hover {
+  color: var(--blue);
+}
+@media (max-width: 520px) {
+  .hero .actions {
+    flex-direction: column;
+    gap: 5px;
+  }
 }
 .primary {
   display: inline-flex;

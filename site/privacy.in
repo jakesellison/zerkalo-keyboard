@@ -1,7 +1,7 @@
 <h1>Your typing stays on your Mac.</h1>
 <p class="lead">Zerkalo works offline, without an account. Red Ducks Studio doesn’t receive your keystrokes, dictionary or learning history.</p>
 <h2>Typing in other apps</h2>
-<p>The keyboard uses recent words in memory to rank suggestions and help you edit. It doesn’t save a transcript or a log of individual keystrokes from other apps. The app you type into handles your text under its own privacy policy.</p>
+<p>The keyboard uses recent words in memory to rank suggestions and help you edit. It doesn’t save a transcript or a log of individual keystrokes from other apps. The app you type into handles your text under its own privacy policy. <a href="https://github.com/jakesellison/zerkalo-keyboard/blob/main/PRIVACY.md">See the code and local file locations</a>.</p>
 <p><b>App rules → Learn for 24h</b> starts an optional session for one app. Zerkalo saves timing, suggestion activity and counts of common word choices on your Mac. A choice can include the preceding word. These word pairs can be read from the saved data.</p>
 <p>Recent activity expires after 24 hours. Session totals and word choices expire 30 days after the session starts. Zerkalo hides expired data and removes it when it next writes or cleans up the files. In <b>Learning sessions</b>, you can stop a session, edit choices or delete the session.</p>
 <h2>Dictionary</h2>

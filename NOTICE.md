@@ -10,8 +10,10 @@ The freely available SUBTLEX data is credited to Marc Brysbaert and colleagues. 
 
 ## Context model
 
-Red Ducks Studio trained the [context table](engine/context.json) on normalized English sentences from [Tatoeba contributors](https://tatoeba.org/en/downloads) under [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/) and [Ubuntu IRC logs](https://huggingface.co/datasets/common-pile/ubuntu_irc) from The Common Pile v0.1. See the [credits](engine/Credits.txt) and [training notes](tools/context/README.md) for sources, modifications and reproduction steps.
+Red Ducks Studio trained the [context table](engine/context.json) on normalized English sentences from [Tatoeba contributors](https://tatoeba.org/en/downloads) under [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/), [Ubuntu IRC logs](https://huggingface.co/datasets/common-pile/ubuntu_irc) and [Project Gutenberg books](https://huggingface.co/datasets/common-pile/project_gutenberg) from The Common Pile v0.1. See the [credits](engine/Credits.txt) and [training notes](tools/context/README.md) for sources, modifications and reproduction steps.
 
 ## Other materials
+
+The website uses the [GitHub mark from Primer Octicons](https://github.com/primer/octicons/blob/main/icons/mark-github-16.svg) under the [MIT license](site/Octicons-LICENSE.txt).
 
 Apple frameworks and language models are supplied by macOS. Zerkalo does not redistribute them. The Zerkalo and Red Ducks names and logos identify the original project. Please use distinct branding for independently distributed forks.

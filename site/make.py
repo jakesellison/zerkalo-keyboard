@@ -33,7 +33,12 @@ for tag, name in {'STYLES': 'style.css', 'STORY_CSS': 'story.css',
                   'WEAVE': 'weave.js', 'STORY': 'story.js'}.items():
     s = s.replace('__' + tag + '__', (p / name).read_text())
 s = s.replace('__MATCHES__', matches.strip())
-s = s.replace('__CREDITS__', html.escape((engine / 'Credits.txt').read_text()))
+credits = (
+    (engine / 'Credits.txt').read_text()
+    + '\nGitHub mark · Primer Octicons\n'
+    + (p / 'Octicons-LICENSE.txt').read_text()
+)
+s = s.replace('__CREDITS__', html.escape(credits))
 s = s.replace('__ICON__', svg('Zerkalo-Icon.svg')).replace('__MARK__', svg('Zerkalo-Ink.svg'))
 (p / 'index.html').write_text(s)
 

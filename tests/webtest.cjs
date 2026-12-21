@@ -50,6 +50,12 @@ const { chromium } = require('playwright'),
       await click('#weave');
       assert.equal(await tab.getAttribute('#weave', 'aria-pressed'), 'true');
       await click('#weave');
+      const repo = 'https://github.com/jakesellison/zerkalo-keyboard';
+      const source = tab.getByRole('link', { name: 'Open source on GitHub' });
+      assert.ok(await source.isVisible());
+      assert.equal(await source.getAttribute('href'), repo);
+      assert.equal(await tab.getAttribute('.download-links a:nth-child(2)', 'href'), repo + '/tree/v0.28.25');
+      assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await tab.screenshot({ path: 'build/home-' + width + '.png' });
       await click('#store');
       assert.ok(tab.url().endsWith('#mac'));
@@ -66,6 +72,7 @@ const { chromium } = require('playwright'),
       await tab.screenshot({ path: 'build/download-' + width + '.png' });
       await click('#about');
       assert.ok(await tab.isVisible('#notice'));
+      assert.match(await tab.innerText('#notice'), /Primer Octicons/);
       await click('#notice button');
       await click('#faq summary');
       assert.ok(await tab.isVisible('#faq details p'));

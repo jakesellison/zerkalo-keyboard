@@ -5,7 +5,7 @@
 <details class="checksum">
  <summary>Verify the download</summary>
  <p>Zerkalo 0.28.25 public beta · Apple silicon · ZIP · 3.0 MB</p>
- <p>Red Ducks Studio signed the app and keyboard. Apple notarized both.</p>
+ <p>Red Ducks Studio signed the app and keyboard. Apple notarized both. <a href="https://github.com/jakesellison/zerkalo-keyboard/tree/v0.28.25">View the source for this release</a>.</p>
  <p>To check the file, run this command in Terminal from your Downloads folder.</p>
  <code>shasum -a 256 Zerkalo-0.28.25-arm64-notarized.zip</code>
  <p>The SHA-256 checksum should match this value.</p>
