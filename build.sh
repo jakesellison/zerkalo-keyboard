@@ -9,7 +9,7 @@ cp assets/Zerkalo.icns "$app/Resources"
 menu=assets/ZerkaloTemplate.imageset
 tiffutil -cathidpicheck "$menu/ZerkaloTemplate.png" "$menu/ZerkaloTemplate@2x.png" \
     -out "$app/Resources/ZerkaloTemplate.tiff"
-swiftc -O -module-cache-path build/cache keyboard/main.swift engine/Core.swift engine/Settings.swift engine/WordChoices.swift engine/PersonalWord.swift engine/ChoiceFeedback.swift keyboard/Suggestions.swift keyboard/Recent.swift keyboard/Predictions.swift keyboard/Feedback.swift -o "$app/MacOS/Zerkalo"
+swiftc -O -module-cache-path build/cache engine/*.swift keyboard/*.swift -o "$app/MacOS/Zerkalo"
 codesign --force -s - --options runtime build/Zerkalo.app
 codesign --verify --strict build/Zerkalo.app
 "$app/MacOS/Zerkalo" --test

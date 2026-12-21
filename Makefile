@@ -18,7 +18,8 @@ test-messages:
 	mkdir -p build/cache build/Private/MessageReview
 	cp engine/words.txt engine/context.json engine/engine.js build/Private/MessageReview/
 	cat tools/legacy-review.js >> build/Private/MessageReview/engine.js
-	swiftc -module-cache-path build/cache engine/Core.swift engine/Settings.swift engine/PersonalWord.swift engine/WordChoices.swift engine/ChoiceFeedback.swift tools/SentencePlan.swift tools/MessageRegression.swift -o build/Private/MessageReview/check
+	swiftc -module-cache-path build/cache engine/*.swift \
+		tools/SentencePlan.swift tools/MessageRegression.swift -o build/Private/MessageReview/check
 	build/Private/MessageReview/check --lab-test
 
 # Native UI tests need a logged-in Mac. Run them sequentially.
