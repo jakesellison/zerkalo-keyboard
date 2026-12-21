@@ -97,6 +97,84 @@ func runChecks(_ app: AppDelegate) {
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
         precondition(model.page == page)
     }
+    func settle() {
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.42))
+    }
+    func welcomeShot(_ name: String) {
+        settle()
+        let sheet = app.window.attachedSheet!.contentView!
+        let image = sheet.bitmapImageRepForCachingDisplay(in: sheet.bounds)!
+        sheet.cacheDisplay(in: sheet.bounds, to: image)
+        try! image.representation(using: .png, properties: [:])!.write(
+            to: URL(fileURLWithPath: "build/welcome-" + name + ".png"))
+    }
+    func typeInSheet(_ keys: String) {
+        let sheet = app.window.attachedSheet!
+        for key in keys {
+            let codes: [Character: UInt16] = [
+                "h": 4, "i": 34, "l": 37, "o": 31, "g": 5, "e": 14, "s": 1, "w": 13, " ": 49, "x": 7,
+            ]
+            let event = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: sheet.windowNumber,
+                context: nil, characters: String(key), charactersIgnoringModifiers: String(key),
+                isARepeat: false, keyCode: codes[key]!)!
+            sheet.sendEvent(event)
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.03))
+        }
+    }
+    let defaults = UserDefaults(suiteName: "ZerkaloTests." + UUID().uuidString)!
+    defaults.set(true, forKey: "sawKeyboardSetup")
+    model.showWelcomeIfNeeded(defaults: defaults)
+    precondition(!model.showingSetup)
+    defaults.removeObject(forKey: "sawKeyboardSetup")
+    model.keyboard = .active
+    model.showWelcomeIfNeeded(defaults: defaults)
+    precondition(!model.showingSetup)
+    model.keyboard = .missing
+    model.settings.appearance = .dark
+    model.showWelcomeIfNeeded(defaults: defaults)
+    welcomeShot("right")
+    typeInSheet("hx")
+    precondition(model.welcome?.position == 1 && model.welcome?.missed == true, "Welcome must focus on opening")
+    model.welcome?.press("delete")
+    precondition(model.welcome?.position == 0)
+    let first = practiceFrames["welcome-key-0"]!
+    let sheet = app.window.attachedSheet!
+    let point = NSPoint(x: first.midX, y: sheet.contentView!.bounds.height - first.midY)
+    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        let click = NSEvent.mouseEvent(
+            with: type, location: point, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: sheet.windowNumber,
+            context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+        sheet.sendEvent(click)
+    }
+    settle()
+    precondition(model.welcome?.position == 1, "Clickable key should advance once")
+    typeInSheet("illo ")
+    precondition(model.welcome?.complete == true)
+    welcomeShot("complete")
+    model.finishWelcome(setup: false)
+    settle()
+    precondition(model.page == .practice && !model.running && model.trials.isEmpty && model.steps.isEmpty)
+    model.settings.appearance = .light
+    model.openWelcome()
+    settle()
+    model.welcome = WelcomeLesson(hand: .left)
+    welcomeShot("left")
+    typeInSheet("gessw ")
+    precondition(model.welcome?.complete == true)
+    model.finishWelcome(setup: true)
+    settle()
+    precondition(model.settings.typingHand == .left && model.welcome == nil && app.window.attachedSheet != nil)
+    model.showingSetup = false
+    settle()
+    model.openWelcome()
+    settle()
+    model.finishWelcome(setup: false)
+    settle()
+    precondition(model.welcome == nil && !model.showingSetup && model.trials.isEmpty)
+    print("Verified welcome, both hands, first focus, corrections, skip, replay and setup handoff.")
     model.openSetup()
     RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.5))
     precondition(app.window.attachedSheet != nil)

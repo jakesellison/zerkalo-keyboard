@@ -229,7 +229,13 @@ struct RootView: View {
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
                 _ in m.updateSource()
             }
-            .sheet(isPresented: $m.showingSetup, onDismiss: m.closeSetup) { SetupView(m: m) }
+            .sheet(isPresented: $m.showingSetup, onDismiss: m.closeSetup) {
+                if let lesson = m.welcome {
+                    WelcomeView(m: m, lesson: lesson)
+                } else {
+                    SetupView(m: m)
+                }
+            }
             .sheet(isPresented: $m.searching) { Search(m: m) }
             .onChange(of: m.settings) { _, _ in m.saveSettings() }
             .onChange(of: m.settings.learn) { _, _ in m.refreshPractice() }

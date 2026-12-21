@@ -96,6 +96,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         appMenu.addItem(
             withTitle: "About Zerkalo", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
             keyEquivalent: "")
+        appMenu.addItem(withTitle: "Welcome to Zerkalo…", action: #selector(welcome(_:)), keyEquivalent: "")
+            .target = self
         appMenu.addItem(withTitle: "Keyboard Setup…", action: #selector(setupKeyboard(_:)), keyEquivalent: "")
             .target = self
         appMenu.addItem(.separator())
@@ -147,6 +149,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     @objc func inputSourceChanged(_ notification: Notification) {
         DispatchQueue.main.async { [weak self] in self?.lab.updateSource() }
+    }
+    @objc func welcome(_ sender: Any?) {
+        show()
+        if window.attachedSheet == nil { lab.openWelcome() }
     }
     @objc func setupKeyboard(_ sender: Any?) {
         show()

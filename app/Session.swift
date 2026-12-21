@@ -50,6 +50,7 @@ final class LabModel: ObservableObject {
     private let testing: Bool
     @Published var keyboard = KeyboardSetup.missing
     @Published var showingSetup = false
+    @Published var welcome: WelcomeLesson?
     @Published var settings = Settings() {
         didSet {
             if settings.typingHand != oldValue.typingHand { preparePassage() }
@@ -293,8 +294,28 @@ final class LabModel: ObservableObject {
         preparePassage()
         updateSource()
         if issue == nil { refreshPractice() }
-        showingSetup =
-            !keyboard.enabled && issue == nil && !UserDefaults.standard.bool(forKey: "sawKeyboardSetup")
+        showWelcomeIfNeeded(defaults: .standard)
+    }
+    func showWelcomeIfNeeded(defaults: UserDefaults) {
+        // Existing users who have already seen setup keep their normal launch.
+        guard issue == nil, !keyboard.enabled, !defaults.bool(forKey: "sawKeyboardSetup") else { return }
+        openWelcome()
+    }
+    func openWelcome() {
+        pause()
+        welcome = WelcomeLesson(hand: settings.typingHand)
+        showingSetup = true
+    }
+    func finishWelcome(setup: Bool) {
+        guard let lesson = welcome else { return }
+        if settings.typingHand != lesson.hand { settings.hand = lesson.hand }
+        if setup {
+            updateSource()
+            welcome = nil
+        } else {
+            if lesson.complete { page = .practice }
+            showingSetup = false
+        }
     }
     func updateSource() {
         guard !testing else { return }
@@ -302,11 +323,13 @@ final class LabModel: ObservableObject {
         if keyboard != state { keyboard = state }
     }
     func openSetup() {
+        welcome = nil
         pause()
         updateSource()
         showingSetup = true
     }
     func closeSetup() {
+        welcome = nil
         if !testing { UserDefaults.standard.set(true, forKey: "sawKeyboardSetup") }
         updateSource()
     }

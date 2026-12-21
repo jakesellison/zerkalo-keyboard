@@ -2,6 +2,12 @@
 
 Open Zerkalo and choose **Practice**, **Results** or **History** under **Lab**. The **Keyboard** section manages typing preferences, your dictionary and app rules. From the repository root, run `make app` to build the complete app in `build/Applications/Zerkalo.app`.
 
+## First launch
+
+The [welcome sheet](Welcome.swift) uses the same hand mapping as the keyboard. Choose a hand, type or click each highlighted key and press Space. The example stays separate from your scores, History and correction profile. Open **Zerkalo → Welcome to Zerkalo** to replay it. Existing users who already configured the keyboard skip it automatically.
+
+## Guided practice
+
 Guided practice opens in **Adaptive** with two related sentences. Use the collection and length menus above the passage to choose one, two or four sentences, shuffle all 200 sentences, or pick Everyday, Messages, Work or Stories. The arrow loads another passage. On the results screen, **Next test** (Return) starts a fresh passage and **Try again** (Command–Return) repeats the same text. Choose **Exercises** in the Practice header to browse drills.
 
 Adaptive favors missed and corrected words, keys you confused, and pauses between letters. Clean attempts reduce those weights. Only completed guided tests contribute. If saving is enabled, Lab reads up to twelve recent completed reports on launch. Otherwise it adapts within the current session. All exercise text comes from the bundled library. Practice stays on your Mac. When **Learn corrections** and **Save completed tests** are enabled, the app uses saved guided tests to update keyboard preferences for repeated slips. See [Practice learning](../MODEL.md#what-changes-with-practice).

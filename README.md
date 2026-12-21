@@ -21,9 +21,13 @@ make app
 open build/Applications/Zerkalo.app
 ```
 
+On a fresh setup, choose a hand and follow the highlighted keys to type “hello”. Skip anytime or replay from **Zerkalo → Welcome to Zerkalo**. This walkthrough is in the development build. The downloadable 0.26.0 preview opens with keyboard setup.
+
 Choose **Practice → Free typing** and click the typing area. You can try the decoder here without installing an input source. Select your hand in **Typing**. Tap Command on that side to cycle suggestions, Shift to capitalize, or Option for numbers and punctuation.
 
 The app and keyboard are separate executables. To use Zerkalo across apps, follow the [local keyboard build instructions](CONTRIBUTING.md#test-the-input-method) or use Keyboard Setup in the distributed preview.
+
+<img src="docs/welcome.png" width="384" alt="First launch in the development build. The right-hand guide highlights H in H I L L O, followed by Space.">
 
 ## What happens to your typing?
 
