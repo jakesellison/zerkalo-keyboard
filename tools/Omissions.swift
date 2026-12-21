@@ -172,6 +172,7 @@ func evaluateOmissions(folder: URL, after cutoff: Date?) throws {
     for personal in [false, true] {
         var models = empty, previous = [Report](), seen = Set<String>(), ids = Set<String>()
         var scores = [String: GapMetrics]()
+        var compared = 0
         for time in batches.keys.sorted() {
             let batch = batches[time]!
             let profiles = personal ? PracticeLearning.profiles(from: Array(previous.suffix(40))) : nil
@@ -188,8 +189,28 @@ func evaluateOmissions(folder: URL, after cutoff: Date?) throws {
                     guard
                         let (c, goal, _) = replayFirst(
                             trial, prefix: prefix, oneHand: oneHand, profiles: profiles,
-                            observe: { drafts.append($0) })
+                            excludeRecovery: true, observe: { drafts.append($0) })
                     else { continue }
+                    // Verify the real keyboard against the independent dictionary
+                    // implementation, including partial drafts and edited words.
+                    var live = [Composer]()
+                    guard
+                        replayFirst(
+                            trial, prefix: prefix, oneHand: oneHand, profiles: profiles,
+                            observe: { live.append($0) }) != nil, live.count == drafts.count
+                    else { print("Recovery changed replay eligibility"); exit(1) }
+                    for (control, actual) in zip(drafts, live) {
+                        var expected = control.readings
+                        if let word = model.candidate(control, policy: .dictionary) {
+                            expected.insert(word, at: 3)
+                        }
+                        guard expected == actual.readings, control.final == actual.final,
+                            control.shown == actual.shown
+                        else {
+                            print("Recovery changed the default, preview or expected choices"); exit(1)
+                        }
+                        compared += 1
+                    }
                     if time <= baseline.through { ids.insert(trial.id.uuidString) }
                     for policy in InteriorGaps.Policy.allCases {
                         let extra = model.candidate(c, policy: policy)
@@ -209,6 +230,7 @@ func evaluateOmissions(folder: URL, after cutoff: Date?) throws {
             previous += batch
         }
         guard !ids.isEmpty, ids == Set(baseline.ranks.keys) else { print("Frozen cohort changed"); exit(2) }
+        print("Verified Space, preview and recovery choices on", compared, "drafts")
         print("Existing assistance", personal, "frozen tests", frozen.count, "later tests", recent.count)
         for label in scores.keys.sorted() { scores[label]!.show(label) }
     }

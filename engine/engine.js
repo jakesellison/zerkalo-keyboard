@@ -709,6 +709,39 @@ function makeDecoder(words, leftHand = false, contextModel = null) {
     }
     return [...options].slice(0, 2);
   }
+  // Try one skipped interior key against the existing folded dictionary.
+  // At most 13 gaps × 15 keys. Doubled and terminal keys are separate cases.
+  function dictionaryRecovery(key, current) {
+    if (
+      key.length < 4 || key.length > 14 || !keyPattern.test(key) || /[;,./]$/.test(key) ||
+      learned.has(key) || (index.get(key) || []).some(w => rank(w) <= 3000)
+    ) return null;
+    let best, first = Infinity, second = Infinity;
+    for (let i = 1; i < key.length; i++) {
+      const before = key.slice(0, i), after = key.slice(i);
+      // The first five layout entries are digits.
+      for (let j = 5; j < active.length; j++) {
+        const missing = active[j];
+        if (missing === key[i - 1] || missing === key[i]) continue;
+        const matches = index.get(before + missing + after);
+        if (!matches) continue;
+        for (const word of matches) {
+          const r = rank(word);
+          if (r > 10000) continue;
+          if (r < first) {
+            second = first;
+            first = r;
+            best = word;
+          } else if (r < second) second = r;
+        }
+      }
+    }
+    // Twice the inverse-square-root score requires a fourfold rank gap.
+    if (!best || first > 3000 || second < 4 * first) return null;
+    const existing = rank(current);
+    if (existing <= 10000 && existing < 8 * first) return null;
+    return best;
+  }
   // Only restore an omitted apostrophe for unambiguous negative contractions.
   // Keep real words such as "cant" and "wont" intact.
   const negatives = new Set([
@@ -878,6 +911,7 @@ function makeDecoder(words, leftHand = false, contextModel = null) {
   }
   return {
     decode,
+    dictionaryRecovery,
     setPractice,
     voteID,
     nearby,

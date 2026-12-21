@@ -191,3 +191,23 @@ test('Adaptive can display a rival even with high confidence in the same default
   assert.equal(right.confidence('ooulk', 'would', options, true, true), 1);
   assert.equal(right.confidence('hillo', 'hello', ['hello','hillo'], true, true), 2);
 });
+
+test('dictionary recovery only fills a unique interior gap and protects personal words', () => {
+  for (const [decoder, keys] of [[right, 'lomoni'], [left, 'swvwbe']]) {
+    const original = accept(decoder, keys);
+    assert.equal(decoder.dictionaryRecovery(keys, original), 'someone');
+    assert.equal(accept(decoder, keys), original);
+    assert.equal(decoder.dictionaryRecovery(keys, 'the'), null);
+  }
+  assert.equal(right.dictionaryRecovery('minuil', 'venues'), 'minutes');
+  for (const key of ['moi', 'hillo', 'lomoni.', 'lomon', 'LOMONI', 'ui;kin']) {
+    assert.equal(right.dictionaryRecovery(key, key), null);
+  }
+  const custom = makeDecoder(words);
+  custom.setWords('Somone');
+  assert.equal(custom.dictionaryRecovery('lomoni', 'Somone'), null);
+  assert.equal(makeDecoder('flight').dictionaryRecovery('jihhy', 'jihhy'), 'flight');
+  assert.equal(makeDecoder('flight fright').dictionaryRecovery('jihhy', 'jihhy'), null);
+  assert.equal(makeDecoder('flight').dictionaryRecovery('jlihh', 'jlihh'), null);
+  assert.equal(makeDecoder('letter').dictionaryRecovery('liyiu', 'liyiu'), null);
+});

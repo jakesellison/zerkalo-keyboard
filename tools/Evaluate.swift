@@ -119,7 +119,7 @@ func evaluatePractice() throws {
 // can inspect intermediate suggestions without changing subsequent keys.
 func replayFirst(
     _ trial: Trial, prefix: String, oneHand: Bool, profiles: [String: PracticeProfile]? = nil,
-    observe: (Composer) -> Void = { _ in }
+    excludeRecovery: Bool = false, observe: (Composer) -> Void = { _ in }
 ) -> (Composer, String, Bool)? {
     guard let goal = trial.target?.lowercased(), trial.offHandKeys ?? 0 == 0,
         let end = trial.steps.firstIndex(where: { ["Auto", "Space", "Return", "Esc"].contains($0.key) }
@@ -144,6 +144,7 @@ func replayFirst(
         } else {
             valid = false; break
         }
+        if excludeRecovery { c.removeRecovery() }
         observe(c)
     }
     guard valid, !c.raw.isEmpty else { return nil }

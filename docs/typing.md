@@ -25,6 +25,8 @@ The right-hand keys `, . ; /` can stand for C, X, A and Z. Zerkalo detects which
 
 To type a dash between words, enter two hyphens directly after the first word and keep typing. The editor decides whether to turn `--` into an em dash. On a US keyboard, Option–Shift–Hyphen inserts an em dash directly. A standalone option such as `--help` stays literal.
 
+If you skip a letter inside a word, Balanced and Bold can offer a dictionary match in the second slot. Try `lomoni` on the right or `swvwbe` on the left. Tap Command on your typing side to highlight **someone**, then press Space. With On demand, tap Command once to show the choices first. Pressing Space alone still accepts the original default. Recovery works with learning off.
+
 ## Shortcuts
 
 Tap modifiers on the side you selected. The app receiving text must forward modifier taps.

@@ -128,6 +128,53 @@ func exerciseController() {
     optionTap(); clear()
     check(controller.pad == nil && !controller.bar.visible, "blur closes pad")
     print("Number pad, symbols, cancel, clicks, chords and both hands passed")
+    for hand in TypingHand.allCases {
+        controller.state.settings.hand = hand
+        controller.state.settings.useLearnedCorrections = false
+        let keys = Composer.keys(for: "somone", hand: hand)
+        type(keys)
+        check(
+            controller.state.suggestions?.words == [keys, "someone", "somone"]
+                && controller.state.presentation == .full && controller.state.shown == keys,
+            "visible second choice for an internal gap on " + hand.rawValue)
+        type(" ")
+        check(view.string == keys + " ", "recovery never changes Space")
+        clear()
+        type(String(keys.prefix(2)))
+        send("", 51); send("", 51)
+        type(keys)
+        check(controller.state.recovery == "someone", "fully erased starts still allow recovery")
+        send("", hand.command, .command, .flagsChanged); send("", hand.command, [], .flagsChanged)
+        type(" ")
+        check(view.string == "someone ", "thumb picks recovery on " + hand.rawValue)
+        clear()
+        type(keys); send("", 53)
+        check(view.string == keys, "escape preserves the physical keys")
+        clear()
+    }
+    controller.state.settings = Settings()
+    type("minuil")
+    check(
+        controller.state.final == "venues" && controller.state.readings[3] == "minutes",
+        "preserve a less frequent exact word")
+    send("", 51)
+    check(controller.state.recovery == nil, "discard stale recovery on backspace")
+    clear()
+    var gap = Composer(oneHand: true)
+    gap.settings.panels = .manual
+    gap.append("lomoni")
+    check(gap.presentation == .hidden && gap.recovery == "someone", "honor manual panels")
+    gap.consider(["somones", "somonex"], late: true)
+    check(
+        gap.final == "somone" && gap.recovery == nil && gap.readings.count == 6,
+        "late forecasts keep their original four slots")
+    for mode in [Correction.careful, .disabled] {
+        var protected = Composer()
+        protected.settings.correction = mode
+        protected.append("lomoni")
+        check(protected.recovery == nil, "honor correction preferences")
+    }
+    print("Dictionary recovery preserves Space, selection, Escape, both hands and late forecasts")
     let learned = PracticeProfile(
         substitutions: ["x,": 0.5], omissions: ["houlk": "should"], missedRepeats: true)
     controller.state.settings.practiceProfiles = ["Right": learned]

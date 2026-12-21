@@ -111,6 +111,18 @@ func runChecks(_ app: AppDelegate) {
     check(m.composer.final == "Z", "Free typing keeps Z after spaces")
     m.settings.smartCaps = nil
     m.reset(); m.lesson(""); m.start()
+    keys("lomoni")
+    check(Passage(m).choices?.words == ["lomoni", "someone", "somone"], "Free typing offers recovery")
+    keys(" ")
+    check(m.currentText == "lomoni", "Free typing keeps Space unchanged")
+    m.reset(); m.lesson("someone"); m.start()
+    keys("lomoni")
+    check(
+        Passage(m).targetIndex == 1 && Passage(m).choices?.words[1] == "someone",
+        "Guided offers the same recovery")
+    m.press("⌘"); keys(" ")
+    check(m.currentText == "someone", "Guided accepts recovery only after selection")
+    m.reset(); m.lesson(""); m.start()
     keys("koilny koiln’y ")
     check(m.currentText == "doesn't doesn’t", "contractions in Free typing")
     m.reset(); m.lesson(""); m.start()

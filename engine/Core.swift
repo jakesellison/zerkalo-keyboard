@@ -116,6 +116,7 @@ struct Composer {
     var revealed = false
     var contextual = false
     private(set) var nearbyWord: String?
+    private(set) var recovery: String?
     var hasTerminator = false
     private(set) var afterApostrophe = false
     func afterMark(_ value: String) -> Composer {
@@ -172,6 +173,7 @@ struct Composer {
     }
     private mutating func showLetterOptions(for ch: Character, after stem: String, uppercase: Bool) {
         endingStem = nil
+        recovery = nil
         let partner = Self.mirrorKeys[ch] ?? Self.leftMirror[ch]
         let letters = [ch, partner].compactMap { $0 }.filter { $0.isLetter }
         var options = letters.map { stem + (uppercase ? $0.uppercased() : $0.lowercased()) }
@@ -220,6 +222,7 @@ struct Composer {
         return String(word.dropFirst(stem.count))
     }
     mutating func reevaluate(previous: String = "") {
+        recovery = nil
         endingStem = nil
         nearbyWord = nil
         hasTerminator = false
@@ -276,7 +279,30 @@ struct Composer {
             if !readings.dropFirst(2).contains(raw) { readings.append(raw) }
         }
         includeOriginal()
+        offerRecovery()
     }
+
+    // Only decorate the completed ranking. Leave the preview, Space choice
+    // and all existing first-page options intact. An empty editBase means
+    // a fully erased false start is eligible again, even if editingInitial is set.
+    private mutating func offerRecovery() {
+        guard settings.correction == .balanced || settings.correction == .bold,
+            !normal, !literal, !hasTerminator, editBase == nil, choice == nil,
+            shiftedKeys.isEmpty, (4...14).contains(raw.count), (3...5).contains(readings.count),
+            let result = engine.decoder?.invokeMethod("dictionaryRecovery", withArguments: [raw, final]),
+            result.isString, let word = result.toString(),
+            !readings.dropFirst(2).contains(where: { $0.lowercased() == word })
+        else { return }
+        readings.insert(word, at: 3)
+        recovery = word
+    }
+
+    mutating func removeRecovery() {
+        guard let recovery, choice == nil else { return }
+        if readings.indices.contains(3), readings[3] == recovery { readings.remove(at: 3) }
+        self.recovery = nil
+    }
+
     // Keep literal keys reachable on page one, after the leading choices.
     mutating func includeOriginal() {
         guard let index = readings.dropFirst(2).firstIndex(of: raw), index > 5 else { return }
@@ -305,6 +331,7 @@ struct Composer {
         let accepted = final
         let preserve = (choice != nil && !choosingCapital) || editingInitial || hasTerminator
         let completed = accepted != raw || preserve
+        if possibleEnd { removeRecovery() }
         let options = readings.dropFirst(2)
         raw += text; reevaluate(previous: previous)
         if possibleEnd && completed
@@ -338,6 +365,7 @@ struct Composer {
     // Delete exactly one visible character. Decoding the shorter sequence
     // immediately can put the erased suffix right back in the editor.
     mutating func back() {
+        recovery = nil
         endingStem = nil
         hasTerminator = false
         let before = shown
@@ -393,7 +421,7 @@ struct Composer {
         }
         uppercaseInitial = nil; shiftedKeys = [:]; afterApostrophe = false; endingStem = nil
         raw = ""; readings = []; choice = nil; editBase = nil; editingInitial = false; deferredChoices = false;
-        nearbyWord = nil
+        nearbyWord = nil; recovery = nil
         revealed = false; contextual = false; hasTerminator = false
         return word
     }
@@ -428,7 +456,9 @@ extension Composer {
             return .full
         }
         if hasTerminator { return .hidden }
-        if (choosingCapital || endingStem != nil) && settings.panels != .manual { return .full }
+        if (choosingCapital || endingStem != nil || recovery != nil) && settings.panels != .manual {
+            return .full
+        }
         switch settings.panels {
         case .adaptive: return visibility(adaptive: true)
         case .full: return .full
@@ -566,6 +596,8 @@ extension Composer {
             raw.first?.isUppercase == true ? $0.prefix(1).uppercased() + $0.dropFirst() : $0
         }
         guard let top = matches.first else { return }
+        // A forecast must rank the original choices, even when it arrives late.
+        removeRecovery()
         let existing = Array(readings.dropFirst(2))
         var selected = final, shownWord = shown
         let exact = matches.first { $0.count == raw.count && existing.contains($0) }
@@ -589,5 +621,6 @@ extension Composer {
         let options = ([selected] + matches + existing).filter { unique.insert($0).inserted }
         readings = [shownWord, selected] + options
         includeOriginal()
+        offerRecovery()
     }
 }
