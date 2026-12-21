@@ -6,6 +6,7 @@ import subprocess
 
 p = Path(__file__).resolve().parent
 engine = p.parent / 'engine'
+download = '/downloads/Zerkalo-0.28.25-arm64-notarized.zip'
 
 
 def svg(name):
@@ -28,7 +29,7 @@ console.log(JSON.stringify(matches));
 matches = subprocess.check_output(['node', '-'], input=script, cwd=engine, text=True)
 if json.loads(matches) != {'hello': 'world', 'I': 'would'}:
     raise ValueError('The decoder ranking changed. Update the story before publishing.')
-s = (p / 'home.in').read_text()
+s = (p / 'home.in').read_text().replace('__DOWNLOAD__', download)
 for tag, name in {'STYLES': 'style.css', 'STORY_CSS': 'story.css',
                   'WEAVE': 'weave.js', 'STORY': 'story.js'}.items():
     s = s.replace('__' + tag + '__', (p / name).read_text())
@@ -50,4 +51,4 @@ for name, title in [('privacy', 'Privacy'), ('support', 'Support')]:
                   MARK=svg('Zerkalo-Ink.svg'))
     for tag, value in values.items():
         template = template.replace('__'+tag+'__', value)
-    (p / (name+'.html')).write_text(template)
+    (p / (name+'.html')).write_text(template.replace('__DOWNLOAD__', download))

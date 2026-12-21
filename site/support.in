@@ -1,7 +1,7 @@
 <h1>Set up Zerkalo</h1>
 <p class="lead">For Apple silicon Macs running macOS 26 or later, with an English US QWERTY keyboard.</p>
 <h2 id="install">Install Zerkalo</h2>
-<p><a href="/#mac">Download the ZIP</a>, unzip it and move Zerkalo to Applications. Open Zerkalo from Applications.</p>
+<p><a href="__DOWNLOAD__" download>Download the ZIP</a>, unzip it and move Zerkalo to Applications. Open Zerkalo from Applications.</p>
 <details class="checksum">
  <summary>Verify the download</summary>
  <p>Zerkalo 0.28.25 public beta · Apple silicon · ZIP · 3.0 MB</p>

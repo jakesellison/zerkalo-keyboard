@@ -1,9 +1,26 @@
 const { chromium } = require('playwright'),
-  assert = require('node:assert/strict');
+  assert = require('node:assert/strict'),
+  { createServer } = require('node:http'),
+  { readFileSync } = require('node:fs');
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE_PATH });
+  const archive = '/downloads/Zerkalo-0.28.25-arm64-notarized.zip';
+  // Native downloads may bypass browser request interception. Serve an isolated
+  // fixture locally and check the live URLs without generating download traffic.
+  const server = createServer((req, res) => {
+    if (req.url === archive) {
+      res.writeHead(200, { 'Content-Type': 'application/zip' });
+      return res.end('download fixture');
+    }
+    const page = new Map([['/', 'index'], ['/privacy', 'privacy'], ['/support', 'support']]).get(req.url);
+    if (!page) return res.writeHead(404).end();
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    res.end(readFileSync('site/' + page + '.html'));
+  });
   try {
-    const url = process.argv[2] || 'file://' + process.cwd() + '/site/index.html';
+    const live = process.argv[2];
+    if (!live) await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const url = live || 'http://127.0.0.1:' + server.address().port + '/';
     const errors = [];
     for (const [width, height] of [
       [1440, 900],
@@ -58,17 +75,29 @@ const { chromium } = require('playwright'),
       assert.equal(await tab.getAttribute('.download-links a:nth-child(2)', 'href'), repo + '/tree/v0.28.25');
       assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await tab.screenshot({ path: 'build/home-' + width + '.png' });
-      await click('#store');
-      assert.ok(tab.url().endsWith('#mac'));
+      const checkDownload = async (selector) => {
+        const link = tab.locator(selector);
+        assert.equal(await link.getAttribute('href'), archive);
+        assert.ok(await link.evaluate((a) => a.hasAttribute('download')));
+        await link.scrollIntoViewIfNeeded();
+        if (live) return;
+        const position = await tab.evaluate(() => [location.href, scrollY]);
+        const [download] = await Promise.all([tab.waitForEvent('download'), click(selector)]);
+        assert.equal(download.suggestedFilename(), archive.split('/').pop());
+        assert.equal(await download.failure(), null);
+        assert.deepEqual(await tab.evaluate(() => [location.href, scrollY]), position);
+      };
+      await checkDownload('nav .navlink');
+      await checkDownload('#store');
+      await checkDownload('#mac a[download]');
       assert.match(await tab.innerText('#store'), /Download for Mac/);
-      assert.equal(await tab.getAttribute('#mac a[download]', 'href'), '/downloads/Zerkalo-0.28.25-arm64-notarized.zip');
       assert.equal(await tab.getAttribute('#mac a[download]', 'aria-describedby'), 'requirements');
       assert.match(await tab.innerText('#requirements'), /Apple silicon · macOS 26 or later/);
       assert.equal((await tab.innerText('#mac .primary')).trim(), 'Download for Mac');
       assert.doesNotMatch(await tab.innerText('#mac'), /ZIP|notarized|0\.26|SHA-256|Preview/);
       assert.equal(await tab.getAttribute('.download-links a:first-child', 'href'), '/support#install');
       assert.equal(await tab.getAttribute('.download-links a:last-child', 'href'), '/privacy');
-      assert.equal(await tab.locator('a[download]').count(), 1);
+      assert.equal(await tab.locator('a[download]').count(), 3);
       assert.doesNotMatch(await tab.innerText('body'), /Coming soon|Request an invite|Mac App Store/i);
       await tab.screenshot({ path: 'build/download-' + width + '.png' });
       await click('#about');
@@ -200,7 +229,7 @@ const { chromium } = require('playwright'),
           ),
       );
       for (const name of ['privacy', 'support']) {
-        const target = new URL(url.startsWith('file:') ? name + '.html' : '/' + name, url).href;
+        const target = new URL('/' + name, url).href;
         await tab.goto(target);
         assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         assert.equal(await tab.getAttribute('aside a', 'href'), '/' + name + '?product=voice');
@@ -220,6 +249,7 @@ const { chromium } = require('playwright'),
           assert.match(body, /Add a name/);
           assert.match(body, /Update keyboard/);
           assert.ok(await tab.isVisible('#install'));
+          await checkDownload('a[download]');
           await click('.checksum summary');
           assert.match(await tab.innerText('.checksum'), /Apple notarized both/);
           assert.equal(await tab.innerText('.checksum code:last-child'), 'f7e2849b8984a005dffbcc9db8b080f50ee97cef31c82cf152f81d7b45ec34c7');
@@ -233,6 +263,7 @@ const { chromium } = require('playwright'),
     }
     assert.deepEqual(errors, []);
   } finally {
+    if (server.listening) server.close();
     await browser.close();
   }
 })();
