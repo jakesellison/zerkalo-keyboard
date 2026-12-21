@@ -1,5 +1,5 @@
 'use strict';
-function makeDecoder(words, leftHand = false) {
+function makeDecoder(words, leftHand = false, contextModel = null) {
   const right = '67890yuiophjkl;nm,./',
     left = '54321trewqgfdsabvcxz';
   const active = leftHand ? left : right,
@@ -269,6 +269,19 @@ function makeDecoder(words, leftHand = false) {
     }
     return '';
   }
+  // Optional offline experiment. The most common reading identifies the
+  // same collision on either hand. Never introduce a new candidate.
+  function collisionChoice(prefix, dict) {
+    if (!contextModel || dict.length < 2) return '';
+    const rules = contextModel[dict[0]];
+    if (!rules || !prefix) return '';
+    const prior = prefix.trim().toLowerCase().split(/\s+/).slice(-3);
+    for (let n = prior.length; n; n--) {
+      const word = rules[prior.slice(-n).join(' ')];
+      if (word && dict.includes(word)) return word;
+    }
+    return '';
+  }
   // The caller supplies the text before the cursor and the live keystrokes.
   function context(before, keys, normal, oneHand) {
     const text = before + keys;
@@ -303,7 +316,8 @@ function makeDecoder(words, leftHand = false) {
       dict = index.get(key) || [];
     const list = [...mine.map((m) => m.word), ...dict];
     const starters = !normal && !prefix.trim() && openings.get(key);
-    const contextual = starters && starters.size === 1 ? [...starters][0] : inContext(prefix, list);
+    const contextual = (starters && starters.size === 1 ? [...starters][0] : inContext(prefix, list)) ||
+      (likely && !tail && !mine.length && collisionChoice(prefix, dict));
     const saved = mine.find((m) => m.explicit)?.word;
     const plain =
       rank(key) < 4000 ||

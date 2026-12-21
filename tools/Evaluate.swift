@@ -33,6 +33,29 @@ func evaluatePractice() throws {
     let folder = URL.applicationSupportDirectory.appending(
         path: "Zerkalo Lab/Tests", directoryHint: .isDirectory)
     if save || compare {
+        let conservative = CommandLine.arguments.contains("--conservative")
+        if compare && (conservative || CommandLine.arguments.contains("--context")) {
+            let path = conservative ? "build/context/conservative.json" : "build/context/model.json"
+            let model = try String(contentsOfFile: path, encoding: .utf8)
+            for hand in TypingHand.allCases {
+                let engine = Engine.forHand(hand)
+                let words = try String(
+                    contentsOf: Bundle.main.url(forResource: "words", withExtension: "txt")!, encoding: .utf8)
+                guard
+                    let table = engine.js.objectForKeyedSubscript("JSON")?.invokeMethod(
+                        "parse", withArguments: [model]),
+                    table.isObject, !table.isArray,
+                    let decoder = engine.js.objectForKeyedSubscript("makeDecoder")?.call(withArguments: [
+                        words, hand == .left, table,
+                    ]),
+                    decoder.isObject, engine.js.exception == nil
+                else {
+                    print("Could not load context model"); exit(2)
+                }
+                engine.decoder = decoder
+            }
+            print("Loaded experimental context model", model.utf8.count, "bytes")
+        }
         try regression(folder: folder, after: settings.forgetPracticeBefore, save: save)
         return
     }

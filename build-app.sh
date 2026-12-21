@@ -1,6 +1,10 @@
 #!/bin/zsh
 set -eu
 cd "${0:a:h}"
+if [[ $# -gt 1 && ( "$1" != "--regress" || ( "$2" != "--context" && "$2" != "--conservative" ) || $# -ne 2 ) ]]; then
+  echo "Use --regress with --context or --conservative" >&2
+  exit 2
+fi
 name="Applications/Zerkalo"
 args=(-O)
 sources=(app/*.swift)
@@ -14,7 +18,7 @@ elif [[ "${1:-}" == "--test" ]]; then
   name="Private/Lab Tests"
   args=(-D LAB_TEST tests/Lab.swift)
 elif [[ -n "${1:-}" ]]; then
-  echo "Usage: ./build-app.sh [--test-app|--test|--evaluate|--baseline|--regress]" >&2
+  echo "Usage: ./build-app.sh [--test-app|--test|--evaluate|--baseline|--regress [--context|--conservative]]" >&2
   exit 1
 fi
 app="build/$name.app/Contents"
@@ -30,5 +34,5 @@ swiftc -module-cache-path build/cache engine/Core.swift engine/Settings.swift en
 codesign --force -s - --options runtime "build/$name.app"
 codesign --verify --strict "build/$name.app"
 if [[ "$name" == Private/* ]]; then
-  "$app/MacOS/Zerkalo" --lab-test "$1"
+  "$app/MacOS/Zerkalo" --lab-test "$@"
 fi

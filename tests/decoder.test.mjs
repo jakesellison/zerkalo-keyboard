@@ -11,6 +11,29 @@ const right = makeDecoder(words);
 const left = makeDecoder(words, true);
 const accept = (decoder, keys, context = '') => decoder.decode(keys, context, false, true, true)[1];
 
+test('offline collision rules are optional, longest first, and restricted to exact readings', () => {
+  const model = { model: { just: 'modes', 'it just': 'model', 'call it just': 'modes', wrong: 'unrelated' } };
+  for (const [isLeft, keys] of [[false, 'mokil'], [true, 'vwdes']]) {
+    const trial = makeDecoder(words, isLeft, model);
+    const standard = isLeft ? left : right;
+    assert.equal(accept(standard, keys, 'just '), 'model');
+    assert.equal(accept(trial, keys, 'just '), 'modes');
+    assert.equal(accept(trial, keys, 'it just '), 'model');
+    assert.equal(accept(trial, keys, 'please call it just '), 'modes');
+    assert.equal(accept(trial, keys, 'wrong '), 'model');
+    for (const [normal, oneHand] of [[true, true],[false,false]]) {
+      assert.deepEqual(Array.from(trial.decode(keys,'just ',normal,oneHand,true)),
+        Array.from(standard.decode(keys,'just ',normal,oneHand,true)));
+    }
+    const result = trial.decode(keys, 'just ', false, true, true);
+    for (const word of ['model', 'modes', keys]) assert.ok(result.slice(2).includes(word));
+    trial.setWords('just model');
+    assert.equal(accept(trial, keys, 'just '), 'model');
+    trial.setWords('model');
+    assert.equal(accept(trial, keys, 'call it just '), 'model');
+  }
+});
+
 test('both hands can enter hello world', () => {
   assert.equal(accept(right, 'hillo'), 'hello');
   assert.equal(accept(left, 'gessw'), 'hello');
