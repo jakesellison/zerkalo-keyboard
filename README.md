@@ -12,7 +12,7 @@ Try `hillo` with your right hand or `gessw` with your left, then press Space. Bo
 
 ## Try it on a Mac
 
-Zerkalo requires **Apple silicon and macOS 26 or later**. The [0.26.0 preview](https://zerkalo.ai/#mac) is signed with Developer ID and notarized by Apple. See [setup and compatibility](https://zerkalo.ai/support) and [release verification](release/README.md#direct-preview).
+Zerkalo requires **Apple silicon and macOS 26 or later**. The [0.27.0 preview](https://zerkalo.ai/#mac) is signed with Developer ID and notarized by Apple. See [setup and compatibility](https://zerkalo.ai/support) and [release verification](release/README.md#direct-preview).
 
 To try the app from source, install Xcode 26 with the macOS 26 SDK. Run these commands from the repository root.
 
@@ -21,7 +21,7 @@ make app
 open build/Applications/Zerkalo.app
 ```
 
-On a fresh setup, choose a hand and follow the highlighted keys to type “hello”. Skip anytime or replay from **Zerkalo → Welcome to Zerkalo**. This walkthrough is in the development build. The downloadable 0.26.0 preview opens with keyboard setup.
+On a fresh setup, choose a hand and follow the highlighted keys to type “hello”. Skip anytime or replay from **Zerkalo → Welcome to Zerkalo**.
 
 Choose **Practice → Free typing** and click the typing area. You can try the decoder here without installing an input source. Select your hand in **Typing**. Tap Command on that side to cycle suggestions, Shift to capitalize, or Option for numbers and punctuation.
 

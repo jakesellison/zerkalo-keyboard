@@ -87,7 +87,7 @@ __STORY_CSS__
   <details><summary>How do I accept the next word?</summary><p>When a word appears in gray, tap the Command key (⌘) on your typing side. Zerkalo inserts the word and a space.</p></details>
   <details><summary>How do I keep a name or unusual word?</summary><p>Press Escape before Space to keep the exact keys you typed. On Mac, you can also add names to your personal dictionary in Zerkalo.</p></details>
   <details><summary>How do I type numbers and punctuation?</summary><p>Tap Option on your typing side to see the number pad. Tap Shift for more symbols. Space finishes a number. Tap Option again to return to letters without adding a space.</p></details>
-  <details><summary>How do I set up the keyboard?</summary><p>Unzip the download, move Zerkalo to Applications, then open it. To use it in other apps, choose Keyboard Setup → Install Keyboard. In System Settings → Keyboard → Text Input, click Edit, then +. Add Zerkalo under English and select it from the input menu.</p></details>
+  <details><summary>How do I set up the keyboard?</summary><p>Unzip the download, move Zerkalo to Applications, then open it. To use it in other apps, choose Typing → Set up keyboard → Install Keyboard. In System Settings → Keyboard → Text Input, click Edit, then +. Add Zerkalo under English and select it from the input menu.</p></details>
   <details><summary>Where can I use Zerkalo?</summary><p>The Mac keyboard works in apps that support standard text input. Custom editors may handle corrections differently. Use your usual keyboard for passwords and terminal commands.</p></details>
   <details><summary>Does Zerkalo collect what I type?</summary><p>No. Suggestions and practice learning run on your Mac. We don’t receive or store your typing. <a href="/privacy">See what’s saved locally</a>.</p></details>
  </div>
@@ -95,7 +95,7 @@ __STORY_CSS__
 <section id="mac" class="wrap">
  <img src="__ICON__" width="78" height="78" alt="">
  <h2>Zerkalo for Mac</h2>
- <a class="primary" href="/downloads/Zerkalo-0.26.0-arm64-notarized.zip" download aria-describedby="requirements">Download for Mac <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14m-6-6 6 6 6-6"/></svg></a>
+ <a class="primary" href="/downloads/Zerkalo-0.27.0-arm64-notarized.zip" download aria-describedby="requirements">Download for Mac <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14m-6-6 6 6 6-6"/></svg></a>
  <p id="requirements">Apple silicon · macOS 26 or later</p>
  <div class="download-links">
   <a href="/support#install">Installation help</a>

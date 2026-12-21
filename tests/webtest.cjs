@@ -54,7 +54,7 @@ const { chromium } = require('playwright'),
       await click('#store');
       assert.ok(tab.url().endsWith('#mac'));
       assert.match(await tab.innerText('#store'), /Download for Mac/);
-      assert.equal(await tab.getAttribute('#mac a[download]', 'href'), '/downloads/Zerkalo-0.26.0-arm64-notarized.zip');
+      assert.equal(await tab.getAttribute('#mac a[download]', 'href'), '/downloads/Zerkalo-0.27.0-arm64-notarized.zip');
       assert.equal(await tab.getAttribute('#mac a[download]', 'aria-describedby'), 'requirements');
       assert.match(await tab.innerText('#requirements'), /Apple silicon · macOS 26 or later/);
       assert.equal((await tab.innerText('#mac .primary')).trim(), 'Download for Mac');
@@ -201,12 +201,15 @@ const { chromium } = require('playwright'),
           assert.match(body, /We don’t collect or store what you type/);
           assert.match(body, /individual practice keystrokes/);
           assert.match(body, /Open folder/);
+          assert.match(body, /Cloudflare/);
         } else {
           assert.match(body, /Keyboard Setup/);
+          assert.match(body, /Add a name/);
+          assert.match(body, /Update keyboard/);
           assert.ok(await tab.isVisible('#install'));
           await click('.checksum summary');
           assert.match(await tab.innerText('.checksum'), /Apple notarized both/);
-          assert.equal(await tab.innerText('.checksum code:last-child'), '5443fb7da2d893832f9908dae4f6dccd151476ead5331a19c9aba0dbccc81fb8');
+          assert.equal(await tab.innerText('.checksum code:last-child'), '347de6d0419bbfa94cc0c60528dafaa35ef8b29c57336958d835a4dca27c288a');
           assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
           await click('.checksum summary');
         }

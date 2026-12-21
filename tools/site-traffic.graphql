@@ -1,0 +1,33 @@
+query Traffic($zone: string!, $first: Date!, $last: Date!, $start: Time!, $end: Time!) {
+  viewer {
+    zones(filter: {zoneTag: $zone}) {
+      audience: httpRequests1dGroups(
+        limit: 7, filter: {date_geq: $first, date_leq: $last}, orderBy: [date_DESC]
+      ) {
+        dimensions { date }
+        uniq { uniques }
+      }
+      home: httpRequestsAdaptiveGroups(
+        limit: 7, filter: {
+          datetime_geq: $start, datetime_leq: $end, requestSource: "eyeball"
+          clientRequestHttpMethodName: "GET", edgeResponseStatus: 200, clientRequestPath: "/"
+          OR: [{clientRequestHttpHost: "zerkalo.ai"}, {clientRequestHttpHost: "www.zerkalo.ai"}]
+        }
+      ) {
+        dimensions { date }
+        sum { visits }
+      }
+      files: httpRequestsAdaptiveGroups(
+        limit: 300, filter: {
+          datetime_geq: $start, datetime_leq: $end, requestSource: "eyeball"
+          clientRequestHttpMethodName: "GET", edgeResponseStatus: 200
+          clientRequestPath_like: "/downloads/Zerkalo-%.zip"
+          OR: [{clientRequestHttpHost: "zerkalo.ai"}, {clientRequestHttpHost: "www.zerkalo.ai"}]
+        }
+      ) {
+        dimensions { date clientRequestPath }
+        count
+      }
+    }
+  }
+}

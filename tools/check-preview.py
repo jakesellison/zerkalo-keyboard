@@ -1,4 +1,4 @@
-"""Check the distributed 0.26.0 ZIP offline, without extracting or executing it."""
+"""Check a Zerkalo release ZIP offline, without extracting or executing it."""
 
 import argparse
 import hashlib
@@ -8,7 +8,10 @@ import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SHA256 = "5443fb7da2d893832f9908dae4f6dccd151476ead5331a19c9aba0dbccc81fb8"
+RELEASES = {
+    "5443fb7da2d893832f9908dae4f6dccd151476ead5331a19c9aba0dbccc81fb8": ("0.26.0", "build"),
+    "347de6d0419bbfa94cc0c60528dafaa35ef8b29c57336958d835a4dca27c288a": ("0.27.0", "engine"),
+}
 
 
 def verify(path):
@@ -16,19 +19,23 @@ def verify(path):
         digest = hashlib.sha256()
         for block in iter(lambda: stream.read(65536), b""):
             digest.update(block)
-    if digest.hexdigest() != SHA256:
-        raise SystemExit("Checksum mismatch. Expected the notarized 0.26.0 ZIP.")
-
+    release = RELEASES.get(digest.hexdigest())
+    if not release:
+        raise SystemExit("Checksum mismatch. Expected a supported notarized ZIP.")
+    version, folder = release
+    names = ["engine.js", "words.txt", "Credits.txt"]
+    if folder == "engine":
+        names.append("context.json")
     with zipfile.ZipFile(path) as archive:
-        for name in ("engine.js", "words.txt", "Credits.txt"):
+        for name in names:
             original = subprocess.check_output(
-                ["git", "show", "v0.26.0:build/" + name], cwd=ROOT
+                ["git", "show", f"v{version}:{folder}/{name}"], cwd=ROOT
             )
             for bundle in ("Zerkalo.app", "Zerkalo.app/Contents/Helpers/Zerkalo.app"):
                 resource = f"{bundle}/Contents/Resources/{name}"
                 if archive.read(resource) != original:
                     raise SystemExit(f"Resource differs from the source tag: {resource}")
-    print("0.26.0 checksum and all six bundled resources match.")
+    print(f"{version} checksum and all {len(names) * 2} bundled resources match.")
 
 
 if __name__ == "__main__":

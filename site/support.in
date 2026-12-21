@@ -4,23 +4,30 @@
 <p><a href="/#mac">Download the ZIP</a>, unzip it and move Zerkalo to Applications. Open Zerkalo from Applications.</p>
 <details class="checksum">
  <summary>Verify the download</summary>
- <p>Zerkalo 0.26.0 for Apple silicon · ZIP · 2.1 MB</p>
+ <p>Zerkalo 0.27.0 for Apple silicon · ZIP · 2.5 MB</p>
  <p>Red Ducks Studio signed the app and keyboard. Apple notarized both.</p>
  <p>To check the file, run this command in Terminal from your Downloads folder.</p>
- <code>shasum -a 256 Zerkalo-0.26.0-arm64-notarized.zip</code>
+ <code>shasum -a 256 Zerkalo-0.27.0-arm64-notarized.zip</code>
  <p>The SHA-256 checksum should match this value.</p>
- <code>5443fb7da2d893832f9908dae4f6dccd151476ead5331a19c9aba0dbccc81fb8</code>
+ <code>347de6d0419bbfa94cc0c60528dafaa35ef8b29c57336958d835a4dca27c288a</code>
 </details>
 <h2>Try one word</h2>
 <p>Open <b>Practice → Free typing</b> and click the typing area. With your right hand, type <code>hillo</code> and press Space to get “hello”. For your left hand, set <b>Typing → Typing hand</b> to Left and try <code>gessw</code>.</p>
 <h2>Use it in other apps</h2>
-<p>In Zerkalo, choose <b>Keyboard Setup → Install Keyboard</b>. In <b>System Settings → Keyboard → Text Input</b>, click Edit, then +. Add Zerkalo under English. Select it from the input menu in the menu bar. Keep your usual input source available for passwords and terminal commands.</p>
+<p>In Zerkalo, choose <b>Typing → Set up keyboard → Install Keyboard</b>. You can also open <b>Zerkalo → Keyboard Setup</b> from the menu bar. In <b>System Settings → Keyboard → Text Input</b>, click Edit, then +. Add Zerkalo under English. Select it from the input menu in the menu bar. Keep your usual input source available for passwords and terminal commands.</p>
 <p>If Zerkalo is missing, return to Keyboard Setup and click <b>Register Keyboard</b> if offered. Save your work, log out and back in, then check again.</p>
+<p>Click <b>Zerkalo active</b> at the bottom of the window to switch to an enabled keyboard. Click <b>Zerkalo inactive</b> to switch back.</p>
+<h2>Update Zerkalo</h2>
+<p>Switch to your usual keyboard and quit Zerkalo. Replace the app in Applications with the new copy. Open it and choose <b>Update keyboard</b>. Save your work, then log out and back in.</p>
+<h2>Add a name</h2>
+<p>While a word is underlined, click <b>+</b> in the suggestions, or press Tab and tap Command on your typing side. Type the spelling with both hands, including capitals. Tap Command again or click <b>Save</b> to insert it and remember it on this Mac. Escape cancels. Edit saved names in <b>Dictionary</b>.</p>
 <h2>Change a word</h2>
 <p>Tap Command on your typing side to see choices and cycle through them. Space accepts the selected word. Press Escape before Space to keep your original keys.</p>
 <h2>Type numbers and punctuation</h2>
 <p>Tap and release Option on your typing side. The small letters on the pad show which keys to press. Tap Shift for more symbols. Press Space to finish a number or tap Option again to close the pad without adding a space.</p>
 <h2>Remove the keyboard</h2>
 <p>Switch to your usual input source and remove Zerkalo in Keyboard settings. Quit Zerkalo. In Finder, choose <b>Go → Go to Folder</b>, enter <code>~/Library/Input Methods</code> and move only Zerkalo.app to the Trash. Remove the app from Applications too. Log out and back in. Your <a href="/privacy">saved practice files and settings</a> stay on your Mac.</p>
+<h2>If settings can’t be read</h2>
+<p>The keyboard lets your keys pass through unchanged. Choose <b>Show in Finder</b>, keep a copy of settings.json and restore a working version. Choose <b>Try again</b>, then refocus your editor.</p>
 <h2>Need help?</h2>
 <p>Email <a href="mailto:hello@redducks.studio">hello@redducks.studio</a> with your macOS version and the step where you got stuck. You can leave out anything you typed.</p>

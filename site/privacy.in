@@ -12,4 +12,4 @@
 <p>In <b>History</b>, choose <b>Open folder</b> and delete the reports you no longer want in Finder. Turning off saving only affects future tests.</p>
 <h2>What you choose to share</h2>
 <p>Exports can include raw practice keys, drafts and suggestions. Check a report before sharing it. Your own backups and any folder you sync may also keep copies.</p>
-<p>Our website host processes requests to serve the site and download. If you email <a href="mailto:hello@redducks.studio">hello@redducks.studio</a>, we receive your address and what you send. The keyboard doesn’t send us typing data or analytics.</p>
+<p>Cloudflare serves this site and its downloads. We use aggregate request counts to estimate visits and downloads by version. The website sets no analytics cookies. If you email <a href="mailto:hello@redducks.studio">hello@redducks.studio</a>, we receive your address and what you send. The keyboard doesn’t send us typing data or analytics.</p>
