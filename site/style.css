@@ -131,6 +131,7 @@ h1 {
   width: min(900px, 100%);
 }
 #weave {
+  -webkit-tap-highlight-color: transparent;
   display: block;
   position: relative;
   width: 100%;
@@ -520,6 +521,17 @@ pre {
     font-size: 12px;
     gap: 12px;
     flex-wrap: wrap;
+  }
+}
+@media (max-width: 520px) and (max-height: 640px) {
+  .hero {
+    padding-top: 24px;
+  }
+  .actions {
+    margin-top: 22px;
+  }
+  .illustration {
+    margin-top: 26px;
   }
 }
 @media (max-width: 370px) {

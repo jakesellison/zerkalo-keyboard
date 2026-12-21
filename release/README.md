@@ -1,6 +1,6 @@
 # Maintainer release guide
 
-The per-user installer targets macOS 26+ on Apple silicon. One choice installs both components for the current user. Installer runs no custom scripts. It leaves keyboard activation to the user.
+For the current ZIP, start with [Direct preview](#direct-preview). The separate per-user package installer targets macOS 26+ on Apple silicon. One choice installs both components for the current user. Installer runs no custom scripts. It leaves keyboard activation to the user.
 
 | Component | Destination | Version source |
 | --- | --- | --- |

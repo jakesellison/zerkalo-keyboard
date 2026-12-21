@@ -2,7 +2,10 @@ import AppKit
 import Foundation
 
 let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-let bundle = Bundle(url: root.appendingPathComponent("build/Zerkalo.app"))!
+guard let bundle = Bundle(url: root.appendingPathComponent("build/Zerkalo.app")) else {
+    FileHandle.standardError.write(Data("Run 'make keyboard' before testing the built icons.\n".utf8))
+    exit(1)
+}
 let resources = bundle.resourceURL!
 let icon = bundle.object(forInfoDictionaryKey: "CFBundleIconFile") as! String
 let artwork = resources.appendingPathComponent(icon + ".icns")

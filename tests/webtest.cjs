@@ -54,6 +54,7 @@ const { chromium } = require('playwright'),
       const source = tab.getByRole('link', { name: 'Open source on GitHub' });
       assert.ok(await source.isVisible());
       assert.equal(await source.getAttribute('href'), repo);
+      if (mobile) assert.ok(await source.evaluate((link) => link.getBoundingClientRect().bottom <= innerHeight));
       assert.equal(await tab.getAttribute('.download-links a:nth-child(2)', 'href'), repo + '/tree/v0.28.25');
       assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await tab.screenshot({ path: 'build/home-' + width + '.png' });

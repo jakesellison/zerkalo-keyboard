@@ -53,6 +53,7 @@ test('both hands can enter hello world', () => {
 
 test('context disambiguates the same five keys', () => {
   assert.equal(accept(right, 'ooulk', 'I '), 'would');
+  assert.equal(accept(left, 'wwrsd', 'I '), 'would');
   assert.equal(accept(right, 'ooulk', 'hello '), 'world');
 });
 
