@@ -90,6 +90,15 @@ struct ResultsView: View {
     }
     @ViewBuilder var results: some View {
         let stats = m.results
+        if !m.done {
+            HStack {
+                Text("Full session").font(.headline)
+                Spacer()
+                Button("Resume practice") {
+                    m.page = .practice; m.focusPractice()
+                }.buttonStyle(Action())
+            }
+        }
         if m.done {
             HStack(spacing: 12) {
                 FieldMenu(title: "Results", value: m.testScope ? "This test" : "Full session") {
@@ -148,7 +157,7 @@ struct ResultContent: View {
             metric("Keys saved", "\(stats.trials.reduce(0){$0+$1.saved})")
         }
         if stats.wpm != "—" {
-            SpeedChart(samples: stats.speeds) { trial in m.selected = trial }
+            SpeedChart(samples: stats.speeds, session: session) { trial in m.selected = trial }
         }
         if !stats.guided.isEmpty {
             HStack(spacing: 10) {
@@ -158,7 +167,7 @@ struct ResultContent: View {
                 Spacer()
                 let tricky = stats.misses.prefix(5)
                 if !tricky.isEmpty {
-                    Button("Practice \(tricky.count) \(tricky.count==1 ? "word":"words")") {
+                    Button("Review tricky words") {
                         m.requestLesson(tricky.joined(separator: " "))
                     }.buttonStyle(Action()).help(tricky.joined(separator: ", "))
                 }
@@ -166,8 +175,7 @@ struct ResultContent: View {
         }
         let trouble = session ? stats.missedKeys : []
         if let peak = trouble.first?.1 {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Trouble spots").font(.headline)
+            DisclosureGroup("Trouble spots") {
                 ForEach(trouble.prefix(5), id: \.0) { pair in
                     Button {
                         if let key = pair.0.first { m.drill(key) }
@@ -186,7 +194,7 @@ struct ResultContent: View {
                 "The first key you needed where your typing went off track, including corrected attempts.")
         }
         Divider()
-        AttemptList(m: m, results: stats)
+        AttemptList(m: m, results: stats, session: session).id(session)
     }
     func metric(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -265,7 +273,7 @@ struct DictionaryView: View {
     @FocusState private var focused: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            row("Personal words and phrases", "One word or phrase per line.") {
+            row("Personal words and phrases", "One per line. Use a phrase to prefer a word in context.") {
                 Text("\(m.vocabulary.count.formatted()) / 20,000").font(.system(size: 12)).monospacedDigit()
                     .foregroundStyle(m.vocabulary.count > 20000 ? coral : muted)
             }

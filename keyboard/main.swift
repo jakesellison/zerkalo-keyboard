@@ -66,6 +66,7 @@ final class ZerkaloController: IMKInputController {
 
 final class InputSession {
     private var padShortcut = PadShortcut()
+    private var wordHyphen = false
     private(set) var pad: SymbolPad?
 
     private func showPad(_ c: IMKTextInput) {
@@ -220,6 +221,7 @@ final class InputSession {
         if active { c.insertText(text + (space ? " " : ""), replacementRange: noRange) }
     }
     func commitComposition(_ sender: Any!) {
+        wordHyphen = false
         pad = nil; padShortcut = PadShortcut()
         forecast.clear()
         cancelDeleteTask()
@@ -229,8 +231,11 @@ final class InputSession {
     }
     func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
         guard let e = event, let c = sender as? IMKTextInput else { return false }
+        let followsWordHyphen = wordHyphen
+        if e.type == .keyDown { wordHyphen = false }
         if state.settings.correction == .disabled { return false }
         if IsSecureEventInputEnabled() {
+            wordHyphen = false
             pad = nil; padShortcut = PadShortcut(); forecast.clear(); cancelDeleteTask(); clicked = false;
             stopReview(); recent.removeAll(); bar.hide(); state = Composer(settings: state.settings);
             thumb = nil; shiftTap = nil; return false
@@ -421,6 +426,12 @@ final class InputSession {
         }
         guard state.settings.typingHand.handles(ch) else {
             forecast.clear()
+            // Keep both hyphens in the host editor so its smart dash setting
+            // still applies. A standalone --option stays on the literal path.
+            if ch == "-", followsWordHyphen, state.raw.isEmpty, !state.literal, !state.normal {
+                state = Composer(settings: state.settings, oneHand: true)
+                return false
+            }
             // Commit the selected word, letting the editor insert the delimiter.
             // Navigation, identifiers and shortcuts still use their own policies.
             if !state.raw.isEmpty && !state.normal && !state.literal && (ch.isPunctuation || "…—–".contains(ch))
@@ -428,6 +439,7 @@ final class InputSession {
             {
                 let next = ch == "'" ? state.afterMark("'") : nil
                 flush(c, acceptCompletion: true)
+                wordHyphen = ch == "-"
                 if let next { state = next }
                 return false
             }
@@ -467,6 +479,11 @@ func verify() {
     c.append("h"); precondition(c.finish(space: true) == "typing")
     c.normal = true; c.oneHand = false; c.append("hook"); precondition(c.finish(space: true) == "hook")
     c.append("hillo"); precondition(c.finish(space: true) == "hello")
+    c = Composer(prefix: "okay can we do some more ", oneHand: true)
+    for key in "opyimi.inh" { c.append(String(key)) }
+    precondition(c.shown == "optimizing" && c.finish(space: true) == "optimizing")
+    c = Composer(); c.settings.correction = .careful
+    c.append("opyimi.inh"); precondition(c.finish(space: true) == "opyimi.inh")
     c = Composer(); c.append("ooulk"); c.cycle(); precondition(c.final == "world")
     precondition(c.finish(space: false, exact: true) == "ooulk")
     c = Composer(prefix: "its not ", oneHand: true)

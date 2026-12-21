@@ -68,7 +68,9 @@ enum PracticeLearning {
     static func sessions(in folder: URL, after cutoff: Date?) -> [Report] {
         var selected = [Report](), seen = Set<UUID>()
         for file in SavedTest.files(in: folder) {
-            guard let session = SavedTest.read(file), let test = session.test, test.learn,
+            guard let header = SavedTest.header(file), header.learn,
+                header.completedAt > (cutoff ?? .distantPast),
+                let session = SavedTest.read(file), let test = session.test, test.learn,
                 test.completedAt > (cutoff ?? .distantPast),
                 let first = session.trials.first
             else { continue }

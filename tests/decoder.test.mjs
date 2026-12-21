@@ -41,3 +41,37 @@ test('a personal word belongs only to its decoder and can be cleared', () => {
   personal.setWords('');
   assert.equal(accept(personal, keys), initial);
 });
+
+test('a neighboring key shared by spelling variants still resolves on Space', () => {
+  const result = right.decode('opyimi.inh', 'can we do some more ', false, true, true);
+  assert.deepEqual(Array.from(result), ['optimizing', 'optimizing', 'optimizing', 'opyimi.inh', 'optimising']);
+  assert.equal(accept(right, 'Opyimi.inh'), 'Optimizing');
+  assert.equal(accept(right, 'opyimilinh'), 'optimising');
+  assert.equal(accept(right, 'opyimi/inh'), 'optimizing');
+  assert.equal(accept(right, 'opyimi;inh'), 'optimising');
+});
+
+test('personal examples break ties in context without replacing other readings', () => {
+  for (const [isLeft, keys] of [[false, 'liyl'], [true, 'sets']]) {
+    const decoder = makeDecoder(words, isLeft);
+    const original = accept(decoder, keys);
+    decoder.setWords('lets go\nokay lets\ntwo sets');
+    assert.equal(accept(decoder, keys), 'lets');
+    assert.equal(accept(decoder, keys, 'okay '), 'lets');
+    assert.equal(accept(decoder, keys, 'two '), 'sets');
+    assert.equal(accept(decoder, keys, 'the family '), original);
+    assert.ok(decoder.decode(keys, '', false, true, true).slice(2).includes('sets'));
+    decoder.setWords('lets go\nsets of');
+    assert.equal(accept(decoder, keys), original);
+    decoder.setWords('sets\nlets go');
+    assert.equal(accept(decoder, keys), 'sets');
+    decoder.setWords('');
+    assert.equal(accept(decoder, keys), original);
+  }
+});
+
+test('an unrelated third rival keeps a spelling repair uncertain', () => {
+  const result = right.decode('lih;li.i', '', false, true, true);
+  assert.equal(result[1], 'lih;li.i');
+  for (const word of ['legalize', 'legalise', 'legalese']) assert.ok(result.slice(2).includes(word));
+});

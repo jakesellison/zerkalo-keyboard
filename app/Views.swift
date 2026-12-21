@@ -99,6 +99,7 @@ private struct PageEntrance: ViewModifier {
 struct RootView: View {
     @ObservedObject var m: LabModel
     @State var clearing = false
+    @State private var showSaving = false
     @State private var sidebar = true
     @Namespace private var selection
     @Environment(\.accessibilityReduceMotion) var reduced
@@ -126,9 +127,9 @@ struct RootView: View {
                             tool("magnifyingglass", "Search   ⌘K") { m.openSearch() }
                                 .buttonStyle(.plain).foregroundStyle(muted)
                         }.frame(height: 43).padding(.horizontal, 7).padding(.bottom, 18)
-                        nav("Lab", Page.labPages)
-                        Spacer().frame(height: 24)
                         nav("Keyboard", Page.keyboardPages)
+                        Spacer().frame(height: 24)
+                        nav("Lab", Page.labPages)
                         Spacer()
                     }.padding(.horizontal, 11).frame(width: 204)
                 }
@@ -138,6 +139,26 @@ struct RootView: View {
                             $0.animation = nil
                         }
                         Spacer()
+                        if m.page == .practice && !m.exercise.isEmpty {
+                            Button {
+                                showSaving.toggle()
+                            } label: {
+                                Label(
+                                    m.saveTests ? "Saving to History" : "Saving off",
+                                    systemImage: m.saveTests ? "clock.badge.checkmark" : "clock"
+                                )
+                                .padding(.horizontal, 7).fixedSize()
+                            }.buttonStyle(QuietButton()).popover(isPresented: $showSaving) {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    Toggle("Save completed tests", isOn: $m.saveTests)
+                                        .toggleStyle(.switch).controlSize(.small)
+                                    Text(
+                                        "Keep guided keys, timings and suggestions on this Mac. Free typing stays out of History."
+                                    )
+                                    .caption().fixedSize(horizontal: false, vertical: true)
+                                }.frame(width: 252).padding(16)
+                            }
+                        }
                         if m.page == .practice {
                             Button {
                                 m.page = .exercises
@@ -156,10 +177,12 @@ struct RootView: View {
                                     }
                                 }.buttonStyle(.plain).caption()
                             }
-                            if !m.showingTest {
-                                tool("trash", "Clear session") {
+                            if !m.showingTest || m.trials.count >= 500 {
+                                Button("New session") {
                                     m.pause(); clearing = true
-                                }.buttonStyle(.plain)
+                                }
+                                .buttonStyle(QuietButton()).help(
+                                    "Clear the current session and return to Practice")
                             }
                             Button {
                                 m.export()
@@ -202,6 +225,7 @@ struct RootView: View {
                                         }
                                     }.frame(maxWidth: 680, alignment: .leading).frame(maxWidth: .infinity)
                                         .padding(.horizontal, 18).padding(.vertical, 32).id("content")
+                                        .environment(\.listScroll, reader)
                                 }
                                 .onChange(of: m.savedDetail?.item.id) { _, _ in
                                     reader.scrollTo("content", anchor: .top)
@@ -257,10 +281,10 @@ struct RootView: View {
             }
             .alert("Clear this session?", isPresented: $clearing) {
                 Button("Cancel", role: .cancel) {}
-                Button("Clear", role: .destructive) { m.reset() }
+                Button("New session", role: .destructive) { m.reset() }
             } message: {
                 Text(
-                    "This removes the current practice session. Exported files and keyboard settings stay intact."
+                    "This removes the current practice session. Saved History, exported files and keyboard settings stay intact."
                 )
             }
             .alert(
@@ -468,6 +492,10 @@ struct LabView: View {
                     Text(m.hint).foregroundStyle(ink)
                 } else if m.done {
                     Text("Click to try again")
+                } else if m.running, let index = m.alternativeTarget {
+                    let shortcut = m.settings.useThumb ? m.settings.typingHand.rawValue + " ⌘" : "⌥ ↓"
+                    let target = m.composer.formatted(m.composer.readings[index])
+                    Text("Use \(shortcut) to select “\(target)”, then Space to accept")
                 } else if m.running {
                     Circle().fill(mint).frame(width: 6, height: 6)
                     if m.hasDraft { Text(m.draftKeys).mono(12).truncationMode(.head) } else { Text("Typing") }
@@ -669,83 +697,116 @@ struct KeyGuide: View {
     }
 }
 
+// Use the keyboard's four-choice pages and selection indices in Practice.
+// Keep this inside the existing fixed-height slot so the passage never moves.
 struct Inspector: View {
     @ObservedObject var m: LabModel
+    private let surface = paired(0xfefefe, 0x27282a)
+    private let stroke = paired(0xd1d2d4, 0x444548)
+    private let selection = paired(0x242527, 0xf3f2ed)
+    private let selectedText = paired(0xffffff, 0x212224)
+
     var body: some View {
-        let c = m.composer
-        let next = m.nextKey
-        if m.pad == nil && !c.raw.isEmpty && m.running
-            && !(m.onTrack && next != "Space" && c.readings.count <= 3)
-        {
-            HStack(spacing: 14) {
-                ScrollViewReader { reader in
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 3) {
-                            ForEach(Array(c.readings.indices.dropFirst(2)), id: \.self) { idx in
-                                let selected = idx == (c.choice ?? 2)
-                                Button {
-                                    m.pick(idx)
-                                } label: {
-                                    HStack(spacing: 5) {
-                                        let original =
-                                            c.readings[idx] == c.raw && !c.engine.vocabularyWord(c.raw)
-                                        Text(original ? "Original" : c.formatted(c.readings[idx])).lineLimit(1)
-                                            .font(.system(size: 13, weight: .medium))
-                                            .foregroundStyle(original ? muted : ink)
-                                            .help(original ? c.raw : c.formatted(c.readings[idx]))
-                                        Image(systemName: "checkmark").font(
-                                            .system(size: 10, weight: .semibold)
-                                        ).opacity(selected ? 1 : 0)
-                                    }.padding(.leading, 10).padding(.trailing, 7).frame(height: 30)
-                                        .background(
-                                            selected ? softFill : Color.clear,
-                                            in: RoundedRectangle(cornerRadius: 7)
-                                        )
-                                        .contentShape(Rectangle())
-                                }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : []).id(
-                                    idx)
-                            }
-                        }
-                    }.frame(height: 30)
-                        .onChange(of: c.raw) { _, _ in reader.scrollTo(c.choice ?? 2, anchor: .leading) }
-                        .onChange(of: c.choice) { _, choice in reader.scrollTo(choice ?? 2) }
+        if m.running, m.pad == nil, let model = m.composer.suggestions {
+            HStack(spacing: 10) {
+                HStack(spacing: 2) {
+                    if model.words.count > 4 {
+                        step(model.page.lowerBound - 1, "chevron.left", "Previous choices")
+                    }
+                    ForEach(model.page, id: \.self) { i in
+                        choice(model, i)
+                    }
+                    if model.words.count > 4 {
+                        step(model.page.upperBound, "chevron.right", "More choices")
+                    }
                 }
-                if m.onTrack && c.raw.count < m.keyHint.count && next != "Space" {
-                    Text("Next key   \(next.uppercased())").caption().fixedSize()
-                } else if let target = m.target, c.final.lowercased() != target.lowercased(),
-                    let idx = c.readings.dropFirst(2).firstIndex(where: {
-                        $0.lowercased() == target.lowercased()
-                    })
-                {
-                    Button("Choose “\(c.formatted(c.readings[idx]))”") { m.pick(idx) }
-                        .buttonStyle(Action()).frame(maxWidth: 195, alignment: .trailing).lineLimit(1)
-                } else if c.raw.count > 1 || next == "Space" {
-                    HStack(spacing: 8) {
-                        let level = c.level
-                        Badge(text: level, tone: level == "High" ? mint : level == "Medium" ? ink : coral)
-                            .accessibilityLabel("\(level) confidence").help("\(level) confidence · \(c.reason)")
-                    }.fixedSize()
+                .padding(5)
+                .background(surface, in: RoundedRectangle(cornerRadius: 11))
+                .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(stroke))
+                .shadow(color: .black.opacity(0.09), radius: 3, y: 1)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Word choices")
+                if let index = m.alternativeTarget, !model.page.contains(index - 2) {
+                    Button {
+                        m.pick(index)
+                    } label: {
+                        Text("Choose “\(m.composer.formatted(m.composer.readings[index]))”")
+                            .lineLimit(1).padding(.horizontal, 6)
+                    }.buttonStyle(QuietButton()).frame(maxWidth: 155).layoutPriority(1)
                 }
             }
+            .font(.system(size: 12, weight: .medium))
+            .padding(.horizontal, 4)
         }
+    }
+    private func choice(_ model: Suggestions, _ i: Int) -> some View {
+        let current = model.selected == i
+        let original = model.original == i
+        let label = original ? "As typed" : model.words[i]
+        return Button {
+            m.pick(i + 2)
+        } label: {
+            HStack(spacing: 7) {
+                Text(label).lineLimit(1).truncationMode(.middle)
+                    .font(.system(size: 12, weight: .semibold, design: original ? .monospaced : .default))
+                if current { Image(systemName: "space").font(.system(size: 11, weight: .semibold)) }
+            }
+            .padding(.horizontal, 11).frame(
+                minWidth: current ? 88 : 55, maxWidth: 125, minHeight: 29, maxHeight: 29
+            )
+            .fixedSize(horizontal: true, vertical: false)
+            .foregroundStyle(current ? selectedText : original ? muted : ink)
+            .background(current ? selection : Color.clear, in: RoundedRectangle(cornerRadius: 7))
+            .overlay {
+                if m.alternativeTarget == i + 2 {
+                    RoundedRectangle(cornerRadius: 7).strokeBorder(muted.opacity(0.7)).allowsHitTesting(false)
+                }
+            }
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain).help(model.words[i])
+            .accessibilityLabel(label).accessibilityAddTraits(current ? .isSelected : [])
+            #if LAB_TEST && !SETTINGS_TEST
+                .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { choiceFrames[label] = $0 }
+            #endif
+    }
+    private func step(_ index: Int, _ icon: String, _ title: String) -> some View {
+        let enabled = m.composer.readings.indices.contains(index + 2) && index >= 0
+        return Button {
+            m.pick(index + 2)
+        } label: {
+            Image(systemName: icon).frame(width: 22, height: 28)
+        }.buttonStyle(QuietButton()).disabled(!enabled).opacity(enabled ? 1 : 0.3)
+            .accessibilityLabel(title)
     }
 }
 struct AttemptList: View {
     @ObservedObject var m: LabModel
     let results: LabResults
+    let session: Bool
+    @State private var filter = AttemptFilter.all
+    @State private var page = 0
     var body: some View {
+        let rows = filter.rows(in: results.trials, newestFirst: session)
+        let slice = PageSlice(rows.count, page: page)
+        let guided = !results.guided.isEmpty
         LazyVStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Attempts").font(.system(size: 15, weight: .semibold))
-                Badge(text: "\(results.trials.count)")
+                Text("\(rows.count)").caption().monospacedDigit()
+                if guided {
+                    FieldMenu(title: "Filter attempts", value: filter.rawValue, width: 115) {
+                        Picker("Show attempts", selection: $filter) {
+                            ForEach(AttemptFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }.labelsHidden().pickerStyle(.inline)
+                    }.onChange(of: filter) { _, _ in page = 0 }
+                }
                 Spacer()
-
-            }
+                Pager(slice: slice, page: $page)
+            }.id("attempt-list")
             Group {
                 columns(["Keys", "First guess", "Accepted", "Target", "Result"]).caption()
-                ForEach(
-                    m.showingTest || m.savedDetail != nil ? results.trials : Array(results.trials.reversed())
-                ) { t in
+                if rows.isEmpty { Text("No matching attempts").caption().padding(.vertical, 12) }
+                ForEach(rows[slice.indices]) { t in
                     Divider()
                     Button {
                         m.pause(); m.selected = t
@@ -753,6 +814,10 @@ struct AttemptList: View {
                         columns([t.raw.isEmpty ? "⌘" : t.raw, t.guess, t.chosen, t.target ?? "—", t.result], t)
                     }.buttonStyle(.plain)
                 }
+            }
+            if slice.pages > 1 {
+                Pager(slice: slice, page: $page, returnTo: "attempt-list").frame(
+                    maxWidth: .infinity, alignment: .trailing)
             }
         }
     }

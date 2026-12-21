@@ -15,7 +15,7 @@ func runChecks(_ app: AppDelegate) {
     for key in ["CFBundleName", "CFBundleDisplayName"] {
         precondition(Bundle.main.object(forInfoDictionaryKey: key) as? String == "Zerkalo")
     }
-    precondition(model.page == .practice && !model.running)
+    precondition(model.page == .typing && !model.running)
     precondition(Page.labPages.map(\.rawValue) == ["Practice", "Results", "History"])
     precondition(Page.keyboardPages == [.typing, .words, .rules])
     precondition(!model.saveTests && model.trials.isEmpty)

@@ -29,8 +29,10 @@ struct Trial: Identifiable, Codable {
     var finalHit: Bool? { target.map { $0.lowercased() == chosen.lowercased() } }
     var deleted: Int { steps.filter { $0.key == "⌫" }.count }
     var saved: Int { max(0, chosen.count + 1 - steps.filter { $0.key != "Auto" }.count) }
+    var recovered: Bool { finalHit == true && (firstHit == false || deleted > 0) }
     var result: String {
         if finalHit == false { return "Missed" }
+        if recovered { return "Recovered" }
         if guess != chosen { return "Changed" }
         if firstHit == true { return "Matched" }
         return "Accepted"
@@ -97,6 +99,20 @@ extension Composer {
     }
 }
 
+enum AttemptFilter: String, CaseIterable {
+    case all = "All words", missed = "Missed", recovered = "Recovered"
+    func rows(in trials: [Trial], newestFirst: Bool) -> [Trial] {
+        let rows = trials.filter { t in
+            switch self {
+            case .all: return true
+            case .missed: return t.finalHit == false
+            case .recovered: return t.recovered
+            }
+        }
+        return newestFirst ? Array(rows.reversed()) : rows
+    }
+}
+
 struct LabResults {
     let trials: [Trial]
     let guided: [Trial]
@@ -112,9 +128,10 @@ struct LabResults {
     }
     var misses: [String] {
         var seen = Set<String>()
-        return guided.compactMap { t in
-            guard let w = t.target, (t.firstHit == false || t.finalHit == false || t.deleted > 0),
-                seen.insert(w).inserted
+        let missed = AttemptFilter.missed.rows(in: guided, newestFirst: false)
+        let recovered = AttemptFilter.recovered.rows(in: guided, newestFirst: false)
+        return (missed + recovered).compactMap { t in
+            guard let w = t.target, seen.insert(w).inserted
             else { return nil }
             return w
         }

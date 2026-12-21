@@ -29,7 +29,9 @@ struct SpeedSample: Identifiable {
 
 struct SpeedChart: View {
     let samples: [SpeedSample]
+    let session: Bool
     let inspect: (Trial) -> Void
+    var compact: Bool { session || samples.count > 40 }
     @State private var hover: UUID?
     private var showRaw: Bool { samples.contains { $0.trial.finalHit == false } }
     private var active: SpeedSample? { samples.first { $0.id == hover } }
@@ -99,9 +101,13 @@ struct SpeedChart: View {
                         }
                         context.stroke(
                             path, with: .color(ink), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+                        // Dense charts keep every sample for inspection without
+                        // drawing hundreds of overlapping markers or labels.
                         var occupied = [CGRect]()
+                        var labelCount = 0
                         for (index, p) in points.enumerated() {
                             let sample = samples[index]
+                            if compact && sample.id != hover { continue }
                             let missed = sample.trial.finalHit == false
                             if sample.id == hover {
                                 var guide = Path()
@@ -124,6 +130,7 @@ struct SpeedChart: View {
                                 context.stroke(
                                     cross, with: .color(coral),
                                     style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                                guard !compact, labelCount < 4 else { continue }
                                 let label = context.resolve(
                                     Text(target).font(.system(size: 12, weight: .medium)).foregroundColor(coral)
                                 )
@@ -139,6 +146,7 @@ struct SpeedChart: View {
                                     context.fill(Path(roundedRect: box, cornerRadius: 4), with: .color(canvas))
                                     context.draw(label, at: CGPoint(x: box.midX, y: box.midY))
                                     occupied.append(box)
+                                    labelCount += 1
                                     break
                                 }
                             }

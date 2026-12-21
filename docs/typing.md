@@ -23,6 +23,8 @@ Choose **Typing → Typing hand**. In Free typing or a compatible editor, try th
 
 The right-hand keys `, . ; /` can stand for C, X, A and Z. Zerkalo detects which keys you use. Typing on the opposite side pauses suggestions. Keep your usual input source for passwords, terminals and editors that handle text differently.
 
+To type a dash between words, enter two hyphens directly after the first word and keep typing. The editor decides whether to turn `--` into an em dash. A standalone option such as `--help` stays literal.
+
 ## Shortcuts
 
 Tap modifiers on the side you selected. The app receiving text must forward modifier taps.
@@ -46,7 +48,7 @@ If you see a suggestion with a gray ending, Space accepts the entire word. For e
 
 **Typing** controls corrections, next words, panel visibility and shortcuts. Careful prioritizes exact matches, Balanced handles common mistakes, and Bold allows more repairs. **App rules** overrides these preferences for a chosen editor. Set corrections to Off to bypass the keyboard there.
 
-**Dictionary** accepts personal words and sample phrases. Names keep their capitalization. The input menu’s **Edit Personal Words** command opens the same file. See [how learning works](../MODEL.md) and [how to clear saved data](../PRIVACY.md).
+**Dictionary** accepts personal words and sample phrases. Names keep their capitalization. A single word on a line sets a default. For words that share keys, put example phrases on separate lines. For example, `lets go` favors “lets” at the start, `okay lets` favors it after “okay”, and `two sets` favors “sets” after “two”. Both readings stay available. Remove the examples to restore the usual ranking. The input menu’s **Edit Personal Words** command opens the same file. See [how learning works](../MODEL.md) and [how to clear saved data](../PRIVACY.md).
 
 ## Numbers and punctuation
 

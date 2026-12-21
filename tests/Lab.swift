@@ -1,6 +1,7 @@
 import Cocoa
 import SwiftUI
 
+var choiceFrames = [String: CGRect]()
 var practiceFrames = [String: CGRect]()
 
 func runChecks(_ app: AppDelegate) {
@@ -181,8 +182,12 @@ func runChecks(_ app: AppDelegate) {
         "test export excludes earlier exercise")
     m.testScope = false
     check(
-        m.misses == ["adaptive", "typing"] && m.results.accuracy(true) == "75%"
+        m.misses == ["typing", "adaptive"] && m.results.accuracy(true) == "75%"
             && m.results.accuracy(false) == "88%", "aggregate scores")
+    check(AttemptFilter.missed.rows(in: m.trials, newestFirst: true).map(\.target) == ["typing"], "miss filter")
+    check(
+        AttemptFilter.recovered.rows(in: m.trials, newestFirst: true).map(\.target) == ["adaptive"],
+        "recovered filter")
     let report = try! decoder.decode(Report.self, from: m.data())
     check(
         report.trials.count == 8 && report.trials[6].steps.map(\.key).contains("⌘")
@@ -299,6 +304,11 @@ func runChecks(_ app: AppDelegate) {
     m.testScope = false
     check(m.results.keyScore == KeyScore(correct: 5, total: 5), "free typing excluded from session key score")
     m.testScope = true
+    m.editLastWord()
+    check(SavedTest.read(file) != nil, "previous save remains until an edit completes")
+    keys(" ")
+    check(m.exported == file && SavedTest.files(in: m.reportsFolder).count == 1, "edit replaces the same save")
+    check(SavedTest.read(file)?.inputs?.contains(where: { $0.key == "Edit" }) == true, "revised trace saved")
     m.retryTest()
     keys("hillo ")
     check(
@@ -338,6 +348,28 @@ func runChecks(_ app: AppDelegate) {
     m.lesson("water"); m.start(); keys("hillo")
     waitForFinish(1.4)
     check(m.showingTest && m.trials.last?.finalHit == false, "incorrect word still ends test")
+    m.lesson("inside the cave")
+    m.start(); keys(Composer.keys(for: "inside the cave"))
+    waitForFinish(1.4)
+    check(
+        m.running && m.composer.final == "came" && m.alternativeTarget != nil,
+        "an exact mirror collision waits for a choice")
+    render("cave")
+    guard let rect = choiceFrames["cave"] else { fatalError("Missing cave button") }
+    let pt = NSPoint(x: rect.midX, y: w.contentView!.bounds.height - rect.midY)
+    for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        let event = NSEvent.mouseEvent(
+            with: kind, location: pt, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil,
+            eventNumber: 1, clickCount: 1, pressure: 1)!
+        w.sendEvent(event)
+    }
+    check(m.composer.final == "cave", "clicking cave selects the alternative")
+    keys(" ")
+    check(m.showingTest && m.trials.last?.chosen == "cave" && m.trials.last?.guess == "came", "cave on Space")
+    m.lesson("cave"); m.start(); keys(",;mi")
+    m.press("⌘"); keys(" ")
+    check(m.showingTest && m.trials.last?.chosen == "cave", "Command then Space accepts cave")
     m.lesson("water"); m.start(); keys("o;yi")
     waitForFinish(1.4)
     check(!m.done, "short draft stays editable")
@@ -406,13 +438,21 @@ func runChecks(_ app: AppDelegate) {
     selection.steps.append(thumb)
     check(selection.inputAnalysis.hesitations.isEmpty, "choosing a suggestion is not hesitation")
     m.reset()
-    m.trials = (0..<499).map { _ in
-        var trial = attempt; trial.id = UUID(); return trial
+    m.trials = (0..<499).map { i in
+        var trial = attempt; trial.id = UUID()
+        trial.duration = 1.2 + Double(i % 4) * 0.25
+        if i % 5 == 2 { trial.chosen = "voce" }
+        return trial
     }
     m.lesson("hello world"); m.start(); keys("hillo ooulk ")
     check(
         m.showingTest && m.trials.count == 501 && m.results.trials.count == 2,
         "finish the test across the history limit")
+    m.testScope = false
+    check(
+        SpeedChart(samples: m.results.speeds, session: true, inspect: { _ in }).compact, "quiet session graph")
+    check(PageSlice(m.results.trials.count, page: 41).indices == 492..<501, "last attempts page")
+    render("long-session")
     m.reset()
     var config = Settings()
     m.lesson("")
@@ -749,6 +789,69 @@ func runChecks(_ app: AppDelegate) {
         print(
             "Passed automatic completion for matched and missed final words, cancellation, chronological input trace, first guess after edits, guided hints, WPM chart, archive scope, privacy settings, retry, stable typing targets, draft protection, shortcuts, focused and paused input, lessons, session history, corrections, stats, JSON, rules, appearance, Dock and six screens"
         )
-        exit(0)
+        Task { @MainActor in
+            try! await stressHistory(sample, folder: m.reportsFolder)
+            m.showArchive()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                render("year")
+                exit(0)
+            }
+        }
     }
+}
+
+private func stressHistory(_ sample: Report, folder: URL) async throws {
+    let encoder = JSONEncoder()
+    encoder.dateEncodingStrategy = .iso8601
+    let index = HistoryIndex()
+    let clock = ContinuousClock()
+    let count = 1097
+    let initial = SavedTest.summaries(in: folder).count
+    var archive = sample
+    let start = Date()
+    for i in 0..<count {
+        archive.test?.completedAt = start.addingTimeInterval(-Double(i) * 36000)
+        archive.test?.wpm = String(48 - i / 50)
+        archive.test?.accuracy = String(99 - i / 81) + "%"
+        let url = folder.appending(path: "Zerkalo-2025-stress-\(i).json")
+        try encoder.encode(archive).write(to: url)
+    }
+    let symlink = folder.appending(path: "Zerkalo-2025-link.json")
+    try FileManager.default.createSymbolicLink(
+        at: symlink, withDestinationURL: folder.appending(path: "Zerkalo-2025-stress-0.json"))
+    let begin = clock.now
+    let cold = try await index.refresh(in: folder)
+    let reads = await index.decoded
+    let warmStart = clock.now
+    let warm = try await index.refresh(in: folder)
+    let warmed = clock.now
+    let secondReads = await index.decoded
+    precondition(cold.count == initial + count && cold.count == warm.count && reads == secondReads)
+    let selection = HistorySelection(warm, query: "", period: .all, page: 999)
+    precondition(selection.visible.count == 12 && selection.page.pages == 92 && selection.page.number == 91)
+    precondition(selection.samples.count >= 15 && selection.samples.count <= 17)
+    let period = selection.samples[3].period
+    let month = HistorySelection(warm, query: "WATCH", period: period, page: 1)
+    precondition(month.rows.count > 12 && month.rows.allSatisfy { $0.period == period })
+    precondition(month.samples.allSatisfy { $0.item != nil })
+    let years = (0..<42).map { i -> SavedTest in
+        var info = sample.test!
+        info.completedAt = Calendar.current.date(byAdding: .month, value: -i, to: start)!
+        return SavedTest(url: folder.appending(path: "month-\(i)"), details: info)
+    }
+    let long = HistorySelection(years, query: "", period: .all, page: 0)
+    precondition(long.scale == "Yearly averages" && long.samples.count <= 5)
+    let year = HistorySelection(years, query: "", period: long.samples[1].period, page: 0)
+    precondition(year.rows.count == 12 && year.samples.count == 12)
+    let search = HistorySelection(warm, query: "hello", period: .all, page: 999)
+    precondition(search.page.number == 0 && search.rows.count == 2)
+    let changed = folder.appending(path: "Zerkalo-2025-stress-2.json")
+    try Data("{}".utf8).write(to: changed, options: .atomic)
+    try FileManager.default.removeItem(at: folder.appending(path: "Zerkalo-2025-stress-3.json"))
+    let updated = try await index.refresh(in: folder)
+    let updatedReads = await index.decoded
+    precondition(updated.count == cold.count - 2 && updatedReads == reads + 1)
+    print(
+        "Verified \(warm.count) reports, \(selection.samples.count) months, \(selection.page.pages) pages. Cold \(begin.duration(to: warmStart)), warm \(warmStart.duration(to: warmed)), zero repeated decodes."
+    )
 }

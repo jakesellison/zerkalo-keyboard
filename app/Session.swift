@@ -4,8 +4,8 @@ import UniformTypeIdentifiers
 import Carbon
 
 enum Page: String, CaseIterable {
-    case practice = "Practice", results = "Results", archive = "History"
     case typing = "Typing", words = "Dictionary", rules = "App rules"
+    case practice = "Practice", results = "Results", archive = "History"
     case exercises = "Exercises"
     static let labPages: [Page] = [.practice, .results, .archive]
     static let keyboardPages: [Page] = [.typing, .words, .rules]
@@ -26,7 +26,7 @@ final class LabModel: ObservableObject {
     private(set) var past = [Page]()
     private(set) var future = [Page]()
     private var navigating = false
-    @Published var page = Page.practice {
+    @Published var page = Page.typing {
         didSet {
             guard page != oldValue else { return }
             if !navigating {
@@ -170,6 +170,8 @@ final class LabModel: ObservableObject {
     @Published var saveTests = false
     private var completedAt: Date?
     let reportsFolder: URL
+    let historyIndex = HistoryIndex()
+    private var automaticReport: URL?
     @Published var hint = ""
     @Published var focusRequest = 0
     @Published var expanded = false
@@ -237,6 +239,12 @@ final class LabModel: ObservableObject {
     var done: Bool { !exercise.isEmpty && target == nil }
     var keyHint: String { hints.indices.contains(position) ? hints[position] : "" }
     var onTrack: Bool { target != nil && keyHint.lowercased().hasPrefix(composer.raw.lowercased()) }
+    var alternativeTarget: Int? {
+        guard let target, composer.final.lowercased() != target.lowercased(),
+            !onTrack || composer.raw.count == keyHint.count
+        else { return nil }
+        return composer.readings.dropFirst(2).firstIndex { $0.lowercased() == target.lowercased() }
+    }
     var nextKey: String {
         guard target != nil else { return "" }
         if composer.final.lowercased() == target?.lowercased() { return "Space" }
@@ -250,7 +258,8 @@ final class LabModel: ObservableObject {
     var misses: [String] { LabResults(trials: trials).misses }
     private func canBeginTest() -> Bool {
         guard trials.count < 500 else {
-            issue = "Session full. Choose Full session in Results, export if needed, then clear the session."
+            issue =
+                "Open Results and choose New session to keep practicing. Export first to keep your current attempts."
             return false
         }
         return true
@@ -493,9 +502,12 @@ final class LabModel: ObservableObject {
         do {
             try prepareReports()
             let date = ISO8601DateFormatter().string(from: completedAt).replacingOccurrences(of: ":", with: "-")
-            let url = reportsFolder.appending(path: "Zerkalo-\(date)-\(UUID().uuidString.prefix(8)).json")
+            let url =
+                automaticReport
+                ?? reportsFolder.appending(path: "Zerkalo-\(date)-\(UUID().uuidString.prefix(8)).json")
             try data().write(to: url, options: .atomic)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            automaticReport = url
             testFile = url
             refreshPractice()
         } catch {
@@ -565,7 +577,7 @@ final class LabModel: ObservableObject {
         if text != exercise { collection = nil }
         previousWPM = nil
         pendingLesson = nil; started = false; testScope = false; sessionFile = nil; testFile = nil;
-        completedAt = nil
+        completedAt = nil; automaticReport = nil
         page = .practice; exercise = text; position = 0; steps = []; composer = Composer()
         history = []; parts = []; elapsed = 0; flash = ""
         canTrainTest = true; skipWord = false
@@ -617,6 +629,9 @@ final class LabModel: ObservableObject {
         cancelFinish()
         guard running, lastDraft, composer.raw.count >= keyHint.count else { return }
         // Allow a correction or another letter. The grace period is never part of WPM.
+        // An exact mirror collision needs a choice. Don't race the reader
+        // to submit a different word while the target is still on screen.
+        if onTrack && alternativeTarget != nil { return }
         let matched = composer.final.lowercased() == target?.lowercased()
         let typedDuration = duration
         finishTimer = Timer.scheduledTimer(withTimeInterval: matched ? 0.6 : 1.2, repeats: false) {
@@ -639,7 +654,7 @@ final class LabModel: ObservableObject {
         if key == "Return" && !lastDraft { return }
         // Let a guided test finish even if it crosses the session limit.
         if trials.count >= 500 && exercise.isEmpty && key != "⌫" {
-            pause(); issue = "Session full. Export if needed, then clear the session."; return
+            pause(); issue = "Open Results and choose New session to keep practicing."; return
         }
         if steps.count >= 256 && !["Space", "Return", "Esc", "⌫"].contains(key) {
             hint = "Press Space to finish this word"; return

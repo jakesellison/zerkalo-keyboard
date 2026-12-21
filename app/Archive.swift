@@ -4,6 +4,13 @@ import Charts
 struct SavedTest: Identifiable {
     let url: URL
     let details: TestDetails
+    let period: HistoryPeriod
+    init(url: URL, details: TestDetails) {
+        self.url = url
+        self.details = details
+        let date = Calendar.current.dateComponents([.year, .month], from: details.completedAt)
+        period = HistoryPeriod(year: date.year, month: date.month)
+    }
     var id: URL { url }
     var speed: Int? { Int(details.wpm) }
     var count: Int { details.passage.split(separator: " ").count }
@@ -14,7 +21,10 @@ struct SavedTest: Identifiable {
     static func files(in folder: URL) -> [URL] {
         let children =
             (try? FileManager.default.contentsOfDirectory(
-                at: folder, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey])) ?? []
+                at: folder,
+                includingPropertiesForKeys: [
+                    .isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey, .fileSizeKey,
+                ])) ?? []
         return children.filter { url in
             guard url.lastPathComponent.hasPrefix("Zerkalo-20"), url.pathExtension == "json",
                 let info = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
@@ -28,16 +38,28 @@ struct SavedTest: Identifiable {
         decoder.dateDecodingStrategy = .iso8601
         return try? decoder.decode(type, from: data)
     }
+    static func newer(_ a: SavedTest, _ b: SavedTest) -> Bool {
+        if a.details.completedAt == b.details.completedAt {
+            return a.url.lastPathComponent > b.url.lastPathComponent
+        }
+        return a.details.completedAt > b.details.completedAt
+    }
+    static func header(_ url: URL) -> TestDetails? { decode(url, as: Header.self)?.test }
+    static func summary(_ url: URL) -> SavedTest? {
+        guard var details = header(url), !details.passage.isEmpty else { return nil }
+        if details.keyScore == nil { details.keyScore = read(url)?.test?.keyScore }
+        return SavedTest(url: url, details: details)
+    }
     static func summaries(in folder: URL) -> [SavedTest] {
-        files(in: folder).compactMap { url -> SavedTest? in
-            guard let header = decode(url, as: Header.self), !header.test.passage.isEmpty else { return nil }
-            var details = header.test
-            if details.keyScore == nil { details.keyScore = read(url)?.test?.keyScore }
-            return SavedTest(url: url, details: details)
-        }.sorted { $0.details.completedAt > $1.details.completedAt }
+        files(in: folder).compactMap(summary).sorted(by: newer)
     }
     static func read(_ url: URL) -> Report? {
-        guard var report = decode(url, as: Report.self), let test = report.test,
+        guard
+            let file = try? URL(fileURLWithPath: url.path).resourceValues(forKeys: [
+                .isRegularFileKey, .isSymbolicLinkKey,
+            ]),
+            file.isRegularFile == true, file.isSymbolicLink == false,
+            var report = decode(url, as: Report.self), let test = report.test,
             !report.trials.isEmpty, report.trials.count == test.passage.split(separator: " ").count
         else { return nil }
         if test.keyScore == nil {
@@ -114,13 +136,36 @@ struct ArchivePage: View {
     @State private var tests: [SavedTest]?
     @State private var query = ""
     @State private var recurring: RecurringSlip?
+    @State private var period = HistoryPeriod.all
+    @State private var page = 0
+    @State private var revision = 0
     var body: some View {
+        VStack(alignment: .leading, spacing: 16) { contents }
+            .task(id: revision) {
+                guard let items = try? await m.historyIndex.refresh(in: m.reportsFolder),
+                    !Task.isCancelled
+                else { return }
+                tests = items
+                if let selected = m.savedDetail, !items.contains(where: { $0.id == selected.item.id }) {
+                    m.savedDetail = nil
+                }
+                if !items.contains(where: { period.includes($0.period) }) { period = .all }
+                recurring = nil
+                let pattern = await m.historyIndex.recurring(in: items)
+                if !Task.isCancelled { recurring = pattern }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
+                _ in revision += 1
+            }
+    }
+    @ViewBuilder private var contents: some View {
         if m.savedDetail == nil {
-            toggle(
-                "Save completed tests", "Keep guided practice keys, timing and suggestions on this Mac.",
-                $m.saveTests
-            )
-            .padding(.vertical, 8)
+            HStack {
+                Text("Save completed tests").fontWeight(.medium)
+                Spacer()
+                Toggle("Save completed tests", isOn: $m.saveTests).labelsHidden().toggleStyle(.switch)
+                    .controlSize(.small).settingsTarget("switch-Save completed tests")
+            }.help("Save guided keys, timings and suggestions on this Mac.")
             Divider()
         }
         if let item = m.savedDetail {
@@ -159,27 +204,33 @@ struct ArchivePage: View {
             }
         } else {
             ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding(.vertical, 70)
-                .task {
-                    let folder = m.reportsFolder
-                    let (history, slip) = await Task.detached(priority: .userInitiated) {
-                        let entries = SavedTest.summaries(in: folder)
-                        return (entries, RecurringSlip.mostFrequent(in: entries))
-                    }.value
-                    recurring = slip
-                    tests = history
-                }
         }
     }
+    private func selectPeriod(_ next: HistoryPeriod) {
+        period = next
+        page = 0
+    }
     @ViewBuilder private func archive(_ tests: [SavedTest]) -> some View {
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let rows =
-            term.isEmpty ? tests : tests.filter { $0.details.passage.localizedCaseInsensitiveContains(term) }
+        let data = HistorySelection(tests, query: query, period: period, page: page)
         HStack(spacing: 10) {
-            Text("\(rows.count) saved \(rows.count==1 ? "test":"tests")").font(.headline)
+            FieldMenu(title: "Date range", value: period.title, width: 125) {
+                Button("All time") { selectPeriod(.all) }
+                let years = Set(data.months.compactMap(\.year)).sorted(by: >)
+                ForEach(years, id: \.self) { year in
+                    Menu(String(year)) {
+                        Button("All of " + String(year)) { selectPeriod(HistoryPeriod(year: year)) }
+                        ForEach(data.months.filter { $0.year == year }, id: \.self) { month in
+                            Button(month.title) { selectPeriod(month) }
+                        }
+                    }
+                }
+            }
+            Text("\(data.rows.count) \(data.rows.count == 1 ? "test" : "tests")").caption()
             Spacer()
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(muted)
                 TextField("Find a word or passage", text: $query).textFieldStyle(.plain)
+                    .onChange(of: query) { _, _ in page = 0 }
                 if !query.isEmpty {
                     Button {
                         query = ""
@@ -190,22 +241,19 @@ struct ArchivePage: View {
             }.padding(.horizontal, 10).frame(width: 226, height: 30).background(
                 softFill, in: RoundedRectangle(cornerRadius: 7))
         }
-        if rows.count >= 2 { ProgressHistory(rows: rows, open: m.showSaved) }
-        if let recurring, term.isEmpty {
-            let pattern = recurring.pattern
-            HStack(spacing: 10) {
-                Text(pattern.word).fontWeight(.semibold).lineLimit(1)
-                Text(pattern.pressed.uppercased()).mono().foregroundStyle(coral)
-                Image(systemName: "arrow.right").foregroundStyle(muted)
-                Text(pattern.expected.uppercased()).mono()
-                Text("in \(recurring.count) tests").caption()
-                Spacer()
-                Button("Practice \(pattern.expected.uppercased())") {
-                    m.drill(pattern.expected, including: pattern.word)
-                }.buttonStyle(Action())
-            }.padding(.vertical, 4)
+        if data.samples.count >= 2 {
+            ProgressHistory(data: data) { sample in
+                if let item = sample.item { m.showSaved(item) } else { selectPeriod(sample.period) }
+            }
         }
-        if rows.isEmpty {
+        if !data.rows.isEmpty {
+            HStack {
+                Text("Saved tests").font(.headline)
+                Spacer()
+                Pager(slice: data.page, page: $page)
+            }.id("history-list")
+        }
+        if data.rows.isEmpty {
             Text("No matching passages").foregroundStyle(muted).frame(maxWidth: .infinity).padding(
                 .vertical, 45)
         } else {
@@ -216,7 +264,7 @@ struct ArchivePage: View {
                 Color.clear.frame(width: 16, height: 1)
             }.caption().padding(.horizontal, 10)
             LazyVStack(spacing: 2) {
-                ForEach(rows) { item in
+                ForEach(data.visible) { item in
                     Divider()
                     Button {
                         m.showSaved(item)
@@ -239,16 +287,85 @@ struct ArchivePage: View {
                 }
             }
         }
+        if data.page.pages > 1 {
+            Pager(slice: data.page, page: $page, returnTo: "history-list").frame(
+                maxWidth: .infinity, alignment: .trailing)
+        }
+        if let recurring, query.isEmpty, period == .all, data.page.number == 0 {
+            let pattern = recurring.pattern
+            HStack(spacing: 10) {
+                Text(pattern.word).fontWeight(.semibold).lineLimit(1)
+                Text(pattern.pressed.uppercased()).mono().foregroundStyle(coral)
+                Image(systemName: "arrow.right").foregroundStyle(muted)
+                Text(pattern.expected.uppercased()).mono()
+                Text("in \(recurring.count) recent tests").caption()
+                Spacer()
+                Button("Practice \(pattern.expected.uppercased())") {
+                    m.drill(pattern.expected, including: pattern.word)
+                }.buttonStyle(Action())
+            }.padding(.vertical, 4)
+        }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var listScroll: ScrollViewProxy? = nil
+}
+
+struct Pager: View {
+    let slice: PageSlice
+    @Binding var page: Int
+    var returnTo: String? = nil
+    @Environment(\.listScroll) private var scroll
+    private func select(_ next: Int) {
+        page = next
+        if let returnTo { scroll?.scrollTo(returnTo, anchor: .top) }
+    }
+    private func options(_ range: Range<Int>) -> some View {
+        ForEach(range, id: \.self) { i in
+            Button("Page \(i+1)") { select(i) }
+        }
+    }
+    var body: some View {
+        if slice.pages > 1 {
+            HStack(spacing: 5) {
+                step(-1, "Previous page")
+                Menu {
+                    if slice.pages <= 20 {
+                        options(0..<slice.pages)
+                    } else {
+                        ForEach(0..<((slice.pages + 9) / 10), id: \.self) { group in
+                            let first = group * 10
+                            let end = min(slice.pages, first + 10)
+                            Menu("Pages \(first+1)–\(end)") { options(first..<end) }
+                        }
+                    }
+                } label: {
+                    Text("\(slice.number + 1) of \(slice.pages)").monospacedDigit()
+                }.menuStyle(.button).buttonStyle(.plain).accessibilityLabel("Go to page")
+                step(1, "Next page")
+            }.caption().onChange(of: slice.count) { _, _ in page = slice.number }
+        }
+    }
+    private func step(_ n: Int, _ title: String) -> some View {
+        let next = slice.number + n
+        let enabled = (0..<slice.pages).contains(next)
+        return Button {
+            select(next)
+        } label: {
+            Image(systemName: n < 0 ? "chevron.left" : "chevron.right").frame(width: 28)
+        }.buttonStyle(QuietButton()).disabled(!enabled).opacity(enabled ? 1 : 0.3)
+            .help(title).accessibilityLabel(title)
     }
 }
 
 private struct ProgressHistory: View {
-    let rows: [SavedTest]
-    let open: (SavedTest) -> Void
+    let data: HistorySelection
+    let open: (HistoryTrend) -> Void
     @AppStorage("accuracyTrend") private var accuracy = true
     @State private var hovered: URL?
-    private var recent: [SavedTest] {
-        Array(rows.lazy.filter { accuracy || $0.speed != nil }.prefix(20).reversed())
+    private func value(_ n: Double?, suffix: String = "%") -> String {
+        n.map { $0.formatted(.number.precision(.fractionLength(0...1))) + suffix } ?? "—"
     }
     private func legend(_ label: String, dashed: Bool) -> some View {
         HStack(spacing: 5) {
@@ -261,31 +378,23 @@ private struct ProgressHistory: View {
         }
     }
     var body: some View {
-        let samples = recent
-        let selected = samples.first { $0.url == hovered }
-        HStack(spacing: 14) {
-            FieldMenu(title: "History chart", value: accuracy ? "Accuracy" : "WPM", width: 122) {
+        let samples = data.samples.filter { accuracy || $0.speed != nil }
+        let selected = samples.first { $0.id == hovered }
+        HStack(spacing: 12) {
+            FieldMenu(title: "History chart", value: accuracy ? "Accuracy" : "WPM", width: 115) {
                 Picker("History chart", selection: $accuracy) {
                     Text("Accuracy").tag(true)
                     Text("WPM").tag(false)
                 }.pickerStyle(.inline).labelsHidden()
             }
             if accuracy {
-                legend(
-                    "Keys" + (selected.map { "  " + ($0.details.keyScore?.label ?? "—") } ?? ""), dashed: false)
-                legend("Words" + (selected.map { "  " + $0.details.accuracy } ?? ""), dashed: true)
-            } else if let best = rows.compactMap(\.speed).max() {
-                Text("Best  \(best) WPM").caption()
+                legend("Keys" + (selected.map { "  " + value($0.keys) } ?? ""), dashed: false)
+                legend("Words" + (selected.map { "  " + value($0.words) } ?? ""), dashed: true)
+            } else if let selected {
+                Text(value(selected.speed, suffix: " WPM")).caption()
             }
             Spacer()
-            if let item = selected {
-                Text(
-                    item.details.completedAt.formatted(date: .abbreviated, time: .shortened)
-                        + (accuracy ? "" : "  ·  \(item.details.wpm) WPM")
-                ).caption()
-            } else {
-                Text("Last \(samples.count) tests").caption()
-            }
+            Text(selected?.title ?? data.scale).caption()
         }.lineLimit(1).onChange(of: accuracy) { _, _ in hovered = nil }
         if samples.count >= 2 {
             plot(samples)
@@ -293,11 +402,11 @@ private struct ProgressHistory: View {
             Text("Complete two timed tests to compare speeds.").caption()
         }
     }
-    private func plot(_ samples: [SavedTest]) -> some View {
+    private func plot(_ samples: [HistoryTrend]) -> some View {
         let points = samples.enumerated().map { index, sample in
             (
-                x: index + 1, item: sample, words: Double(sample.details.accuracy.dropLast()),
-                keys: sample.details.keyScore?.percent
+                x: index + 1, item: sample, words: sample.words,
+                keys: sample.keys
             )
         }
         let lowest = points.flatMap { [$0.keys, $0.words] }.compactMap { $0 }.min() ?? 0
@@ -312,7 +421,7 @@ private struct ProgressHistory: View {
                         )
                         .foregroundStyle(muted).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                         PointMark(x: .value("Test", p.x), y: .value("Words", words))
-                            .foregroundStyle(muted).symbol(.square).symbolSize(hovered == p.item.url ? 52 : 18)
+                            .foregroundStyle(muted).symbol(.square).symbolSize(hovered == p.item.id ? 52 : 18)
                     }
                     if let keys = p.keys {
                         LineMark(
@@ -320,19 +429,29 @@ private struct ProgressHistory: View {
                         )
                         .foregroundStyle(ink).lineStyle(StrokeStyle(lineWidth: 1.7))
                         PointMark(x: .value("Test", p.x), y: .value("Keys", keys))
-                            .foregroundStyle(ink).symbolSize(hovered == p.item.url ? 55 : 22)
+                            .foregroundStyle(ink).symbolSize(hovered == p.item.id ? 55 : 22)
                     }
                 } else if let speed = p.item.speed {
                     LineMark(x: .value("Test", p.x), y: .value("WPM", speed))
                         .foregroundStyle(muted).lineStyle(StrokeStyle(lineWidth: 1.5))
                     PointMark(x: .value("Test", p.x), y: .value("WPM", speed))
-                        .foregroundStyle(ink).symbolSize(hovered == p.item.url ? 55 : 21)
+                        .foregroundStyle(ink).symbolSize(hovered == p.item.id ? 55 : 21)
                 }
             }
         }
         .chartXScale(domain: 1...samples.count, range: .plotDimension(startPadding: 6, endPadding: 6))
         .chartYScale(domain: accuracy ? base...100 : 0...max(1, ceil(top * 1.1)))
-        .chartXAxis(.hidden)
+        .chartXAxis {
+            if samples.first?.item == nil {
+                AxisMarks(values: [1, samples.count]) { value in
+                    if let i = value.as(Int.self), samples.indices.contains(i - 1) {
+                        AxisValueLabel(anchor: i == 1 ? .topLeading : .topTrailing) {
+                            Text(samples[i - 1].title)
+                        }
+                    }
+                }
+            }
+        }
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
                 AxisGridLine()
@@ -347,7 +466,7 @@ private struct ProgressHistory: View {
         .frame(height: 112)
         .chartOverlay { proxy in
             GeometryReader { geo in
-                let sampleAt: (CGPoint) -> SavedTest? = { point in
+                let sampleAt: (CGPoint) -> HistoryTrend? = { point in
                     guard let plot = proxy.plotFrame, geo[plot].contains(point),
                         let i: Double = proxy.value(atX: point.x - geo[plot].minX),
                         samples.indices.contains(Int(i.rounded()) - 1)
@@ -359,7 +478,7 @@ private struct ProgressHistory: View {
                         if let item = sampleAt(point) { hovered = nil; open(item) }
                     }.onContinuousHover { phase in
                         switch phase {
-                        case .active(let point): hovered = sampleAt(point)?.url
+                        case .active(let point): hovered = sampleAt(point)?.id
                         case .ended: hovered = nil
                         }
                     }

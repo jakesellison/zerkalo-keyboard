@@ -44,6 +44,7 @@ function makeDecoder(words, leftHand = false) {
     'do you have time to chat',
   ];
   const learned = new Map();
+  const openings = new Map();
   const patterns = [
     'each word',
     'every word',
@@ -159,10 +160,20 @@ function makeDecoder(words, leftHand = false) {
   const rank = (w) => frequency.get(w.toLowerCase()) ?? Infinity;
   function learn(text) {
     learned.clear();
+    openings.clear();
     personalCompletions.clear();
     for (const line of text.split('\n')) {
       const explicit = /^[A-Za-z]+$/.test(line.trim());
-      for (const token of line.match(/[A-Za-z]+/g) || []) {
+      const tokens = line.match(/[A-Za-z]+/g) || [];
+      if (tokens.length > 1) {
+        const first = tokens[0].toLowerCase();
+        const key = signature(first);
+        if (!openings.has(key)) openings.set(key, new Set());
+        openings.get(key).add(first);
+      }
+      for (const token of tokens) {
+        // Known words in examples supply context, never a global override.
+        if (!explicit && frequency.has(token.toLowerCase()) && !/[A-Z].*[A-Z]/.test(token)) continue;
         const key = signature(token.toLowerCase());
         let bucket = learned.get(key) || [];
         const form = explicit || /[A-Z].*[A-Z]/.test(token) ? token : token.toLowerCase();
@@ -268,7 +279,8 @@ function makeDecoder(words, leftHand = false) {
       mine = learned.get(key) || [],
       dict = index.get(key) || [];
     const list = [...mine.map((m) => m.word), ...dict];
-    const contextual = inContext(prefix, list);
+    const starters = !normal && !prefix.trim() && openings.get(key);
+    const contextual = starters && starters.size === 1 ? [...starters][0] : inContext(prefix, list);
     const saved = mine.find((m) => m.explicit)?.word;
     const plain =
       rank(key) < 4000 ||
@@ -347,6 +359,12 @@ function makeDecoder(words, leftHand = false) {
       [u, v] = positions.get(b);
     return Math.hypot(x - u, y - v);
   }
+  // American and British spellings can explain the same mistyped key.
+  // Only pool dictionary variants of productive -ize/-ise endings. Keep
+  // both selectable and let unrelated repairs compete at their full score.
+  function spellingFamily(word) {
+    return word.toLowerCase().replace(/i[sz](e[ds]?|ing|ation[s]?|er[s]?)$/, 'iz$1');
+  }
   function fixes(ctx, key, wide = false) {
     const scores = new Map();
     function test(s, cost) {
@@ -377,17 +395,20 @@ function makeDecoder(words, leftHand = false) {
       }
     }
     const chosen = inContext(ctx.prefix, [...scores.keys()]);
-    const options = Array.from(scores.keys())
+    const ranked = Array.from(scores.keys())
       .sort(
         (a, b) =>
           Number(b.toLowerCase() === chosen) - Number(a.toLowerCase() === chosen) ||
           scores.get(a) - scores.get(b),
-      )
-      .slice(0, 3);
+      );
+    const options = ranked.slice(0, 3);
     {
       // Demand a likely single slip and a clear margin over the runner-up.
       // A common short word, ambiguous stem or deliberate casing stays literal.
-      const [first, second] = options;
+      const [first] = options;
+      const second = first && !ctx.protected && key.length >= 8 && Number.isFinite(rank(first))
+        ? ranked.find((w) => !Number.isFinite(rank(w)) || spellingFamily(w) !== spellingFamily(first))
+        : options[1];
       const isolated = key.length >= 9 && !second && scores.get(first) <= 2.95;
       if (
         first &&

@@ -131,7 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 glyph ?? NSImage(systemSymbolName: "keyboard", accessibilityDescription: "Zerkalo")
             item.button?.toolTip = "Zerkalo"
             let menu = NSMenu()
-            for page in Page.labPages + Page.keyboardPages {
+            for page in Page.keyboardPages + Page.labPages {
                 let action = menu.addItem(
                     withTitle: page.rawValue + "…", action: #selector(go(_:)), keyEquivalent: "")
                 action.target = self; action.representedObject = page.rawValue
