@@ -28,8 +28,8 @@ esac
 
 [[ $(uname -m) == arm64 ]] || fail "Build on Apple silicon without Rosetta."
 export MACOSX_DEPLOYMENT_TARGET=26.0
-keyboardVersion=$(plutil -extract CFBundleShortVersionString raw src/Info.plist)
-version=$(plutil -extract CFBundleShortVersionString raw Lab/Info.plist)
+keyboardVersion=$(plutil -extract CFBundleShortVersionString raw keyboard/Info.plist)
+version=$(plutil -extract CFBundleShortVersionString raw app/Info.plist)
 [[ "$version" =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ]] || fail "Invalid Zerkalo version."
 name="Zerkalo-$version-arm64$suffix.pkg"
 mkdir -p build/packages
@@ -40,20 +40,19 @@ sourceDir="$work/source"
 mkdir -p "$root/Library/Input Methods" "$root/Applications" "$sourceDir/build" "$work/resources"
 # Keep local test reports, preferences, probes and previously built bundles out of staging.
 if [[ "$mode" == release ]]; then
-  git archive HEAD src Lab tests build.sh build-lab.sh test-native.sh build/{Credits.txt,engine.js,words.txt} | tar -x -C "$sourceDir"
+  git archive HEAD keyboard app engine assets tools tests build.sh build-app.sh test-native.sh | tar -x -C "$sourceDir"
 else
-  cp -R src Lab tests build.sh build-lab.sh test-native.sh "$sourceDir/"
-  cp build/{Credits.txt,engine.js,words.txt} "$sourceDir/build/"
+  cp -R keyboard app engine assets tools tests build.sh build-app.sh test-native.sh "$sourceDir/"
 fi
 (
   cd "$sourceDir"
   ./build.sh
-  ./build-lab.sh
+  ./build-app.sh
   swift -module-cache-path build/cache tests/Icons.swift
   if [[ "$mode" == release ]]; then
     ./test-native.sh
-    ./build-lab.sh --test-app
-    ./build-lab.sh --test
+    ./build-app.sh --test-app
+    ./build-app.sh --test
   fi
   mv build/Zerkalo.app "$root/Library/Input Methods/"
   mv "build/Applications/Zerkalo.app" "$root/Applications/"

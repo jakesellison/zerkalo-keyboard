@@ -1,11 +1,49 @@
-.DS_Store
+# Build products, reports, local tools and generated website
+/build/
+/site/worker.js
+/site/*.html
 node_modules/
-build/*
-!build/words.txt
-!build/engine.js
-!build/Credits.txt
-site/worker.js
-site/index.html
+__pycache__/
+.swiftpm/
+.build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.DS_Store
+.wrangler/
 
-site/privacy.html
-site/support.html
+# Never check in local recordings or learning data
+Zerkalo*.json
+key-counts.json
+FoldPractice/
+Zerkalo Lab/
+Zerkalo Keyboard/
+Zerkalo*.jsonl
+writing.txt
+settings.json
+model.json
+result.json
+validation.json
+*.log
+*.mov
+*.MOV
+*.mp4
+
+# Distribution artifacts and credentials
+.env
+.env.*
+.dev.vars*
+*.app/
+*.dSYM/
+*.xcarchive/
+*.pkg
+*.zip
+*.dmg
+*.p12
+*.p8
+*.key
+*.pem
+*.cer
+*.mobileprovision
+*.provisionprofile
+*.keychain*

@@ -2,7 +2,7 @@
 # Run from the repository on an Apple silicon Mac signed into Red Ducks in Xcode.
 set -euo pipefail
 cd "${0:a:h:h}"
-out="$PWD/build/cloud-$(plutil -extract CFBundleShortVersionString raw Lab/Info.plist)"
+out="$PWD/build/cloud-$(plutil -extract CFBundleShortVersionString raw app/Info.plist)"
 archive="$out/Zerkalo.xcarchive"
 app="Zerkalo.app"
 bundle="$archive/Products/Applications/$app"

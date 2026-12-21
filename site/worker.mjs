@@ -1,10 +1,14 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-const pages = Object.fromEntries(['index','privacy','support'].map(name => [
-  name === 'index' ? '/' : '/'+name,
-  gzipSync(readFileSync(new URL('./'+name+'.html',import.meta.url)),{level:9}).toString('base64')
-]));
-writeFileSync(new URL('./worker.js',import.meta.url), `
+const pages = Object.fromEntries(
+  ['index', 'privacy', 'support'].map((name) => [
+    name === 'index' ? '/' : '/' + name,
+    gzipSync(readFileSync(new URL('./' + name + '.html', import.meta.url)), { level: 9 }).toString('base64'),
+  ]),
+);
+writeFileSync(
+  new URL('./worker.js', import.meta.url),
+  `
 const pages=new Map(Object.entries(${JSON.stringify(pages)}));
 export default {
   async fetch(request) {
@@ -23,4 +27,5 @@ export default {
     }});
   }
 }
-`);
+`,
+);

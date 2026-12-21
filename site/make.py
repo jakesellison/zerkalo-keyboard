@@ -5,7 +5,7 @@ import json
 import subprocess
 
 p = Path(__file__).resolve().parent
-b = p.parent / 'build'
+engine = p.parent / 'engine'
 
 
 def svg(name):
@@ -14,7 +14,7 @@ def svg(name):
 
 # Compute the examples with the shipping decoder without sending the full
 # dictionary and typing engine to every visitor.
-script = (b / 'engine.js').read_text() + """
+script = (engine / 'engine.js').read_text() + """
 const decoder=makeDecoder(require('fs').readFileSync('words.txt','utf8').trim());
 const matches={};
 for(const context of ['hello','I']){
@@ -24,7 +24,7 @@ for(const context of ['hello','I']){
 }
 console.log(JSON.stringify(matches));
 """
-matches = subprocess.check_output(['node', '-'], input=script, cwd=b, text=True)
+matches = subprocess.check_output(['node', '-'], input=script, cwd=engine, text=True)
 if json.loads(matches) != {'hello': 'world', 'I': 'would'}:
     raise ValueError('The decoder ranking changed. Update the story before publishing.')
 s = (p / 'home.in').read_text()
@@ -32,7 +32,7 @@ for tag, name in {'STYLES': 'style.css', 'STORY_CSS': 'story.css',
                   'WEAVE': 'weave.js', 'STORY': 'story.js'}.items():
     s = s.replace('__' + tag + '__', (p / name).read_text())
 s = s.replace('__MATCHES__', matches.strip())
-s = s.replace('__CREDITS__', html.escape((b / 'Credits.txt').read_text()))
+s = s.replace('__CREDITS__', html.escape((engine / 'Credits.txt').read_text()))
 s = s.replace('__ICON__', svg('Zerkalo-Icon.svg')).replace('__MARK__', svg('Zerkalo-Ink.svg'))
 (p / 'index.html').write_text(s)
 

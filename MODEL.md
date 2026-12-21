@@ -4,7 +4,7 @@ Zerkalo builds a personal correction profile on this Mac. The keyboard uses that
 
 ## From keys to words
 
-1. The decoder folds each word in the [bundled vocabulary](build/Credits.txt) onto the selected half of QWERTY. It indexes exact key sequences and common prefixes. The shipped list has 93,604 distinct English entries ranked by frequency.
+1. The decoder folds each word in the [bundled vocabulary](engine/Credits.txt) onto the selected half of QWERTY. It indexes exact key sequences and common prefixes. The shipped list has 93,604 distinct English entries ranked by frequency.
 2. When two words share the same keys, the decoder can use the preceding five words, personal dictionary entries and word frequency to rank them. For example, “would” and “world” both map to `ooulk` on the right.
 3. Spelling candidates come from nearby keys, transpositions, insertions and deletions. A personal substitution can change the default only for unresolved input with a clear winner. Exact dictionary sequences, personal entries and trailing punctuation keep their protections.
 4. Next-word predictions use a separate phrase index. With Phrases + AI, Apple’s on-device model can supply additional possibilities after two words. Zerkalo does not fine-tune Apple’s model. Late responses cannot replace a choice you already made.
@@ -24,7 +24,7 @@ In Free typing, a selected dictionary correction, a single deleted and replaced 
 
 ## Checking the model
 
-Run `./build-lab.sh --evaluate` on a development Mac. This uses the same profile builder and native composer as the app. It reads eligible local guided reports, trains on the earlier two thirds, then compares the two decoders on the later tests. Tests with the same completion time stay on the same side of the split. It prints aggregate scores only.
+Run `./build-app.sh --evaluate` on a development Mac. This uses the same profile builder and native composer as the app. It reads eligible local guided reports, trains on the earlier two thirds, then compares the two decoders on the later tests. Tests with the same completion time stay on the same side of the split. It prints aggregate scores only.
 
 The replay uses the physical sequence at the first commit and preceding accepted text. It compares Balanced with and without the earlier guided profile, excluding escapes, mixed-hand inputs and whole-word predictions. Separate rows cover words absent from training and exact physical matches. The replay omits personal vocabulary, free-typing counts and asynchronous next-word predictions. It measures ranking on recorded inputs. It cannot predict how a different suggestion would have changed the next keystroke.
 

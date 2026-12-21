@@ -1,0 +1,51 @@
+# Practice, Results and History
+
+Open Zerkalo and choose **Practice**, **Results** or **History** under **Lab**. The **Keyboard** section manages typing preferences, your dictionary and app rules. From the repository root, run `make app` to build the complete app in `build/Applications/Zerkalo.app`.
+
+Guided practice opens in **Adaptive** with two related sentences. Use the collection and length menus above the passage to choose one, two or four sentences, shuffle all 200 sentences, or pick Everyday, Messages, Work or Stories. The arrow loads another passage. On the results screen, **Next test** (Return) starts a fresh passage and **Try again** (Command–Return) repeats the same text. Choose **Exercises** in the Practice header to browse drills.
+
+Adaptive favors missed and corrected words, keys you confused, and pauses between letters. Clean attempts reduce those weights. Only completed guided tests contribute. If saving is enabled, Lab reads up to twelve recent completed reports on launch. Otherwise it adapts within the current session. All exercise text comes from the bundled library. Practice stays on your Mac. When **Learn corrections** and **Save completed tests** are enabled, the app uses saved guided tests to update keyboard preferences for repeated slips. See [Practice learning](../MODEL.md#what-changes-with-practice).
+
+## Start a session
+
+Click anywhere in the passage, choose **Start test** in Guided or **Start** in Free typing, or click a letter on the on-screen keyboard. Command–Return starts, pauses or resumes practice. The caret follows your current word. In Guided, the next keys appear above the passage and correct prefixes follow the target spelling. In Free typing, gray text after the caret previews a completion or next word. Use the expand button above the passage to hide the keyboard and enlarge the passage. The copy button copies the current exercise through the draft, excluding suggestions and upcoming words.
+
+Use the hand selected in **Keyboard → Typing**. For “hello” type **hillo** with your right hand or **gessw** with your left, then press Space. The practice window accepts the selected half of US QWERTY, on-screen keys, Space, Backspace, Escape and the selected hand’s Command and Shift shortcuts. Choose a suggestion below the field or cycle with the selected Command key or Option–Down. The first tap cycles any visible Lab choices. Space accepts the highlighted reading. The last word stays below the keyboard. Backspace can reopen earlier words.
+
+The last guided word finishes automatically once the expected key count is reached, even on a miss. You have 0.6 seconds to edit a match and 1.2 seconds to edit a mismatch. This grace period is excluded from automatic results. Use **Finish**, Return or Space to finish earlier or submit a shorter word. The first guess is retained when you reopen a word. Choose **Edit last word** to revise it or **Try again** to start another run. **This test** shows the latest completed exercise. **Full session** combines all attempts. Select **Results** to see session attempts. Select any attempt to see individual key timings, candidate lists and confidence. In Free typing, select **Review word → Set target** to label what you meant. You can also open earlier attempts in Results. Practice offers new exercises based on missed or edited words.
+
+## Read your results
+
+**Results** compares the default reading at commit time with the accepted reading and intended word. A corrected guess can score as a miss on the first measure and a hit on the second. A word without an intended target contributes to speed and key savings only.
+
+The speed chart plots cumulative WPM and raw WPM against active typing time. Both count five output characters per word, including spaces, and exclude pauses. Raw WPM counts all accepted words. WPM excludes words that missed their targets. Unlabeled words count in both. Hover for details or click a point to see the word trace. Missed targets have a cross and a label where space permits. Runs shorter than one second show no rate. Savings count the positive difference between the accepted text with its space and the number of recorded actions for that word. Trouble spots count the intended key at the first mismatch on each attempt, including corrected slips. Suggestion selection and Backspace interrupt the measurement of pauses between letters. These are practice metrics. The Lab uses the shared decoder, vocabulary and global preferences in a separate process. The app updates a local correction profile for use by the keyboard. When correction is off, practice uses Balanced.
+
+**Word accuracy** measures how many accepted words matched the passage. **Key accuracy** compares the keys you typed with the mirrored keys for your chosen hand. It ignores case, shortcuts, spaces and whole-word predictions. On the right-hand layout, Shift + ; starts a capital A. Tap Shift on your typing side during a word to toggle its first letter’s case. After Space, the same tap undoes a change.
+
+Each missing, extra or substituted key costs one miss. Each erased letter counts as an extra attempt. Backspace itself is free. If a correct prefix becomes the intended word through completion, the suggested ending earns no credit and incurs no penalty. A skipped initial in “should” scores five of six keys. “Save” and “same” use identical keys, so choosing the wrong one still earns all four keys. Scores combine the counts across guided words, giving each key equal weight.
+
+## Numbers and punctuation
+
+In Free typing, click **123** or tap the Option key on your typing side while the passage is active. The smaller legend on each key shows what to press. Tap Shift on the same side for more symbols. Tap Option again to return to letters, or press Space to finish a number. Backspace reopens the word with its punctuation intact. Words containing numbers or marks are excluded from correction training.
+
+## History and replay
+
+Open **History** to search automatically saved tests by word or passage. The chart compares key and word accuracy for up to twenty matching tests, oldest first. Choose **WPM** to see timed results instead. Hover for values. Older reports use the key events they recorded, with the original files left intact. Click a point or row to review the test. **Try again** loads that passage and compares your speed with the selected run when both have a timed score. A paused exercise stays intact while browsing. Selecting a replacement asks before discarding unfinished work.
+
+Select a word in History or Results to replay its recorded steps. Press play, drag the slider or click a row. Playback compresses long pauses and slows rapid key sequences for readability. The listed millisecond timestamps are unchanged. The replay uses the stored decoder steps, which can include automatic commits and edits. It does not inject keystrokes into other apps.
+
+When the same slip appears in multiple tests among the last twelve, History offers a drill starting with that word. **Exercises → Practice a key** lets you pick any of the fifteen keys for your hand for eight words using that key. The keycap pairs its physical key with the letter on the opposite side. Drill words come from a bundled vocabulary and the selected target.
+
+## Learning in Free typing
+
+With **Dictionary → Learn corrections** on, the counter next to the word count tracks corrections from this run. Pick a suggestion and press Space, fix a single mistyped letter with Backspace, or label an attempt in **Review word**. An exact word, a guess accepted without a correction, an ambiguous edit or a word containing an opposite-hand letter cannot teach a new slip. You can reopen a word with Backspace to withdraw its contribution. Selecting the counter opens Dictionary.
+
+A recurring substitution or missed repeat takes three examples to activate in this mode. The counts stay in keyboard settings on this Mac. You do not have to save or export anything. See [How Zerkalo learns](../MODEL.md).
+
+## Session privacy
+
+Practice input is handled only inside the active Lab window after you start or resume an exercise. Leaving the page or window pauses the exercise. The Lab requires no global input monitoring. The active session remains in memory until cleared or quit.
+
+**History → Save completed tests** optionally writes a separate detailed JSON file after each guided completion, including retries, to `~/Library/Application Support/Zerkalo Lab/Tests/`. **Open folder** reveals those files. Reports contain the exercise, word outcomes, practice keys, timings, suggestions, corrections and relevant decoder settings. Guided steps include the available next-word candidates and which were added by the current on-device prediction request. Empty model additions can also mean the model was still working or its words were already listed. Each saved test also includes a chronological list of practice letters, supported punctuation and practice actions (including ignored opposite-hand letters and corrections), measured in milliseconds of active time from the first input. Automatic saving excludes free typing, unfinished drafts and input outside the Lab. Files remain until deleted in Finder, including after you clear the session or turn automatic saving off. The Lab does not upload them. The Lab asks before leaving an unfinished test or draft. At 500 attempts the Lab lets the current guided test finish, then asks you to clear the session. After 256 actions on one word you can still submit it or delete letters.
+
+Use **Export** to save a local JSON report with raw practice keys, relative times, previews, candidates, targets and outcomes. On the results screen, **This test** exports only that test. **Full session** includes all attempts and the current draft. Suggestions may include personal dictionary entries. Review it before sharing. Clearing the session leaves any exported file in place.

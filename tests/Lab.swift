@@ -1,620 +1,754 @@
 import Cocoa
 import SwiftUI
 
-var practiceFrames=[String:CGRect]()
+var practiceFrames = [String: CGRect]()
 
-func runChecks(_ app:AppDelegate){
-    let m=app.lab
-    let w=app.window!
-    func check(_ ok:Bool,_ text:String){
-        if !ok {print("FAILED",text);exit(1)}
+func runChecks(_ app: AppDelegate) {
+    let m = app.lab
+    let w = app.window!
+    func check(_ ok: Bool, _ text: String) {
+        if !ok { print("FAILED", text); exit(1) }
     }
-    func render(_ name:String,sheet:Bool=false){
-        RunLoop.current.run(until:Date(timeIntervalSinceNow:0.25))
-        let view=sheet ? w.attachedSheet!.contentView!:w.contentView!
+    func render(_ name: String, sheet: Bool = false) {
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.25))
+        let view = sheet ? w.attachedSheet!.contentView! : w.contentView!
         view.layoutSubtreeIfNeeded()
-        let image=view.bitmapImageRepForCachingDisplay(in:view.bounds)!
-        view.cacheDisplay(in:view.bounds,to:image)
-        try! image.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/lab-"+name+".png"))
+        let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+        view.cacheDisplay(in: view.bounds, to: image)
+        try! image.representation(using: .png, properties: [:])!.write(
+            to: URL(fileURLWithPath: "build/lab-" + name + ".png"))
     }
-    var eventTimes=[Double]()
-    func keys(_ text:String){
+    var eventTimes = [Double]()
+    func keys(_ text: String) {
         for c in text {
-            let e=NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:[],timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:w.windowNumber,context:nil,characters:String(c),charactersIgnoringModifiers:String(c),isARepeat:false,keyCode:c==" " ? 49:4)!
-            let start=ProcessInfo.processInfo.systemUptime
+            let e = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil,
+                characters: String(c), charactersIgnoringModifiers: String(c), isARepeat: false,
+                keyCode: c == " " ? 49 : 4)!
+            let start = ProcessInfo.processInfo.systemUptime
             w.sendEvent(e)
-            eventTimes.append(1000*(ProcessInfo.processInfo.systemUptime-start))
+            eventTimes.append(1000 * (ProcessInfo.processInfo.systemUptime - start))
         }
     }
-    func steady(_ name:String,_ baseline:[String:CGRect]){
+    func steady(_ name: String, _ baseline: [String: CGRect]) {
         render(name)
-        check(baseline.count==21 && practiceFrames.count==baseline.count,"all 18 keys, keyboard, action and field measured")
-        for (key,frame) in baseline {
-            check(practiceFrames[key]==frame,"\(name) moved \(key) from \(frame) to \(String(describing:practiceFrames[key]))")
-            check(w.contentView!.bounds.contains(frame),"\(name) clipped \(key)")
+        check(
+            baseline.count == 21 && practiceFrames.count == baseline.count,
+            "all 18 keys, keyboard, action and field measured")
+        for (key, frame) in baseline {
+            check(
+                practiceFrames[key] == frame,
+                "\(name) moved \(key) from \(frame) to \(String(describing:practiceFrames[key]))")
+            check(w.contentView!.bounds.contains(frame), "\(name) clipped \(key)")
         }
     }
-    func clickEntry(_ fraction:CGFloat){
-        let entry=practiceFrames["entry"]!
-        let point=NSPoint(x:entry.minX+entry.width*fraction,y:w.contentView!.bounds.height-entry.midY)
-        for kind in [NSEvent.EventType.leftMouseDown,.leftMouseUp] {
-            let event=NSEvent.mouseEvent(with:kind,location:point,modifierFlags:[],timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:w.windowNumber,context:nil,eventNumber:1,clickCount:1,pressure:1)!
+    func clickEntry(_ fraction: CGFloat) {
+        let entry = practiceFrames["entry"]!
+        let point = NSPoint(
+            x: entry.minX + entry.width * fraction, y: w.contentView!.bounds.height - entry.midY)
+        for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let event = NSEvent.mouseEvent(
+                with: kind, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: w.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
             w.sendEvent(event)
         }
     }
     w.makeKeyAndOrderFront(nil)
     m.lesson("and a")
     m.start()
-    func shiftedSemicolon(){
-        let e=NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:.shift,timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:w.windowNumber,context:nil,characters:":",charactersIgnoringModifiers:";",isARepeat:false,keyCode:41)!
+    func shiftedSemicolon() {
+        let e = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .shift,
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil,
+            characters: ":", charactersIgnoringModifiers: ";", isARepeat: false, keyCode: 41)!
         w.sendEvent(e)
     }
-    shiftedSemicolon();keys("nk ");shiftedSemicolon();keys(" ")
-    check(m.currentText=="And A" && m.results.keyScore==KeyScore(correct:4,total:4),"Shift-semicolon practices the A key \(m.currentText.debugDescription) \(m.results.keyScore) focus \(w.isKeyWindow)")
-    m.reset();m.lesson(LabModel.passage)
+    shiftedSemicolon(); keys("nk "); shiftedSemicolon(); keys(" ")
+    check(
+        m.currentText == "And A" && m.results.keyScore == KeyScore(correct: 4, total: 4),
+        "Shift-semicolon practices the A key \(m.currentText.debugDescription) \(m.results.keyScore) focus \(w.isKeyWindow)"
+    )
+    m.reset(); m.lesson(LabModel.passage)
     render("home")
     for state in KeyboardSetup.allCases {
-        m.keyboard=state
+        m.keyboard = state
         m.openSetup()
-        RunLoop.current.run(until:Date(timeIntervalSinceNow:0.35))
-        check(w.attachedSheet != nil && !m.running,"setup available without activating input source")
-        render("setup-\(state)",sheet:true)
-        m.showingSetup=false
-        RunLoop.current.run(until:Date(timeIntervalSinceNow:0.35))
-        check(w.attachedSheet == nil,"dismiss setup and return to practice")
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.35))
+        check(w.attachedSheet != nil && !m.running, "setup available without activating input source")
+        render("setup-\(state)", sheet: true)
+        m.showingSetup = false
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.35))
+        check(w.attachedSheet == nil, "dismiss setup and return to practice")
     }
     m.keyboard = .active
-    check(NSApp.activationPolicy() == .regular,"visible in Dock while open")
-    check(NSApp.appearance==nil,"default follows the Mac")
+    check(NSApp.activationPolicy() == .regular, "visible in Dock while open")
+    check(NSApp.appearance == nil, "default follows the Mac")
     m.settings.appearance = .dark
     render("dark")
-    check(w.effectiveAppearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua,"dark override")
+    check(w.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua, "dark override")
     m.settings.appearance = .light
     render("light")
-    check(w.effectiveAppearance.bestMatch(from:[.darkAqua,.aqua]) == .aqua,"light override")
+    check(w.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .aqua, "light override")
     m.settings.appearance = .system
     render("system")
     clickEntry(0.92)
-    check(m.running,"click blank space starts")
-    let focus=m.focusRequest
+    check(m.running, "click blank space starts")
+    let focus = m.focusRequest
     clickEntry(0.12)
-    check(m.focusRequest>focus,"second click refocuses")
-    keys(Composer.keys(for:"on the way home we took the long road along the river "))
-    check(m.currentText=="on the way home we took the long road along the river","guided passage (focused \(w.isKeyWindow), running \(m.running), words \(m.position))")
+    check(m.focusRequest > focus, "second click refocuses")
+    keys(Composer.keys(for: "on the way home we took the long road along the river "))
+    check(
+        m.currentText == "on the way home we took the long road along the river",
+        "guided passage (focused \(w.isKeyWindow), running \(m.running), words \(m.position))")
     render("river")
-    keys(Composer.keys(for:"and stopped to watch the last of the light move across the water "))
-    check(m.currentText==LabModel.passage,"full opening passage resolves")
-    check(m.showingTest && !m.running && m.results.trials.count==25,"final key opens test results")
-    RunLoop.current.run(until:Date(timeIntervalSinceNow:0.35))
+    keys(Composer.keys(for: "and stopped to watch the last of the light move across the water "))
+    check(m.currentText == LabModel.passage, "full opening passage resolves")
+    check(m.showingTest && !m.running && m.results.trials.count == 25, "final key opens test results")
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.35))
     render("results")
     for i in m.trials.indices {
-        m.trials[i].duration=[1.2,1.9,1.1,2.6,1.5,1.7,2.1,1.1,1.3,2.4][i%10]
+        m.trials[i].duration = [1.2, 1.9, 1.1, 2.6, 1.5, 1.7, 2.1, 1.1, 1.3, 2.4][i % 10]
     }
-    for (index,word) in [(5,"tool"),(11,"rider"),(20,"lift")] {
-        m.trials[index].chosen=word
-        m.trials[index].guess=word
+    for (index, word) in [(5, "tool"), (11, "rider"), (20, "lift")] {
+        m.trials[index].chosen = word
+        m.trials[index].guess = word
     }
-    let stats=m.results
-    check(stats.speeds.count==25 && stats.accuracy(false)=="88%" && stats.wpm != stats.rawWPM,"misses affect corrected speed")
-    check(stats.speeds[5].wpm<stats.speeds[5].raw && stats.speeds[4].wpm==stats.speeds[4].raw,"speed series")
-    check(stats.wpm=="29" && stats.rawWPM=="34" && stats.elapsed=="0:42","speed and elapsed time")
+    let stats = m.results
+    check(
+        stats.speeds.count == 25 && stats.accuracy(false) == "88%" && stats.wpm != stats.rawWPM,
+        "misses affect corrected speed")
+    check(
+        stats.speeds[5].wpm < stats.speeds[5].raw && stats.speeds[4].wpm == stats.speeds[4].raw, "speed series")
+    check(stats.wpm == "29" && stats.rawWPM == "34" && stats.elapsed == "0:42", "speed and elapsed time")
     render("chart")
     m.retryTest()
-    check(m.running && m.page == .practice && m.position==0 && m.trials.count==25,"retry starts fresh and preserves session")
+    check(
+        m.running && m.page == .practice && m.position == 0 && m.trials.count == 25,
+        "retry starts fresh and preserves session")
     m.reset()
     m.lesson("hello world this is a test")
     render("warmup")
-    let baseline=practiceFrames
-    print("Target frames",baseline["entry"] as Any,baseline["h"] as Any)
-    check(NSApp.appearance==nil,"system override removed")
-    check(!m.running && m.trials.isEmpty,"initially idle")
+    let baseline = practiceFrames
+    print("Target frames", baseline["entry"] as Any, baseline["h"] as Any)
+    check(NSApp.appearance == nil, "system override removed")
+    check(!m.running && m.trials.isEmpty, "initially idle")
     m.press("h")
-    check(m.steps.isEmpty,"no capture before start")
+    check(m.steps.isEmpty, "no capture before start")
     m.start()
-    steady("started",baseline)
-    check(w.isKeyWindow,"test editor has focus")
+    steady("started", baseline)
+    check(w.isKeyWindow, "test editor has focus")
     keys("h")
-    check(m.onTrack && m.nextKey=="i","correct prefix shows next key")
-    steady("first",baseline)
+    check(m.onTrack && m.nextKey == "i", "correct prefix shows next key")
+    steady("first", baseline)
     keys("illo ")
-    steady("committed",baseline)
-    check(m.trials.first?.chosen=="hello","physical keys")
+    steady("committed", baseline)
+    check(m.trials.first?.chosen == "hello", "physical keys")
     keys("ooulk")
-    check(m.nextKey=="Space","ready to submit")
-    steady("live",baseline)
+    check(m.nextKey == "Space", "ready to submit")
+    steady("live", baseline)
     m.pause()
-    steady("paused",baseline)
+    steady("paused", baseline)
     m.start()
-    steady("resumed",baseline)
+    steady("resumed", baseline)
     keys(" yhil il ; yily ")
     render("complete")
-    check(m.showingTest && !m.running && m.trials.count==6 && m.results.accuracy(true)=="100%","guided phrase")
-    check(m.currentText=="hello world this is a test","visible phrase")
+    check(
+        m.showingTest && !m.running && m.trials.count == 6 && m.results.accuracy(true) == "100%",
+        "guided phrase")
+    check(m.currentText == "hello world this is a test", "visible phrase")
     m.editLastWord()
-    check(m.running && m.position==5 && m.composer.final=="test","edit after completion")
+    check(m.running && m.position == 5 && m.composer.final == "test", "edit after completion")
     keys(" ")
-    check(m.showingTest && m.trials.count==6,"commit corrected final word")
-    m.lesson("adaptive typing");m.start()
+    check(m.showingTest && m.trials.count == 6, "commit corrected final word")
+    m.lesson("adaptive typing"); m.start()
     keys(";k;pyi.i")
-    m.press("⌘");m.press("Space")
-    check(m.trials.last?.guess==";k;pyi.i" && m.trials.last?.chosen=="adaptive","first guess preserved when corrected")
+    m.press("⌘"); m.press("Space")
+    check(
+        m.trials.last?.guess == ";k;pyi.i" && m.trials.last?.chosen == "adaptive",
+        "first guess preserved when corrected")
     keys("ypinh ")
-    check(m.showingTest && m.results.accuracy(true)=="0%" && m.results.accuracy(false)=="50%","only the latest test")
-    RunLoop.current.run(until:Date(timeIntervalSinceNow:0.25))
+    check(
+        m.showingTest && m.results.accuracy(true) == "0%" && m.results.accuracy(false) == "50%",
+        "only the latest test")
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.25))
     render("attempt")
-    let decoder=JSONDecoder()
+    let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .iso8601
-    let scoped=try! decoder.decode(Report.self,from:m.data())
-    check(scoped.trials.map(\.target)==["adaptive","typing"] && scoped.draft.isEmpty && scoped.intended==nil,"test export excludes earlier exercise")
-    m.testScope=false
-    check(m.misses==["adaptive","typing"] && m.results.accuracy(true)=="75%" && m.results.accuracy(false)=="88%","aggregate scores")
-    let report=try! decoder.decode(Report.self,from:m.data())
-    check(report.trials.count==8 && report.trials[6].steps.map(\.key).contains("⌘") && report.trials[6].steps.count==10,"JSON trace")
+    let scoped = try! decoder.decode(Report.self, from: m.data())
+    check(
+        scoped.trials.map(\.target) == ["adaptive", "typing"] && scoped.draft.isEmpty && scoped.intended == nil,
+        "test export excludes earlier exercise")
+    m.testScope = false
+    check(
+        m.misses == ["adaptive", "typing"] && m.results.accuracy(true) == "75%"
+            && m.results.accuracy(false) == "88%", "aggregate scores")
+    let report = try! decoder.decode(Report.self, from: m.data())
+    check(
+        report.trials.count == 8 && report.trials[6].steps.map(\.key).contains("⌘")
+            && report.trials[6].steps.count == 10, "JSON trace")
     m.settings.appearance = .dark
-    for page in [Page.results,.typing,.exercises,.rules,.words] {m.page=page;render(page.rawValue)}
+    for page in [Page.results, .typing, .exercises, .rules, .words] { m.page = page; render(page.rawValue) }
     m.back()
-    check(m.page == .rules,"back to rules")
+    check(m.page == .rules, "back to rules")
     m.forward()
-    check(m.page == .words,"forward to dictionary")
+    check(m.page == .words, "forward to dictionary")
     m.settings.appearance = .system
-    m.lesson("");m.start();keys("piuji ")
-    check(m.page == .practice && m.running && !m.showingTest,"free typing stays open")
-    check(m.trials.last?.chosen=="perfect" && m.trials.last?.saved==2,"saved keys")
-    m.press("⌫");check(m.composer.final=="perfect" && m.trials.count==8,"backspace across word")
-    m.press("⌫");check(m.composer.shown=="perfec","shorten")
-    app.windowDidResignKey(Notification(name:NSWindow.didResignKeyNotification))
-    let count=m.steps.count
+    m.lesson(""); m.start(); keys("piuji ")
+    check(m.page == .practice && m.running && !m.showingTest, "free typing stays open")
+    check(m.trials.last?.chosen == "perfect" && m.trials.last?.saved == 2, "saved keys")
+    m.press("⌫"); check(m.composer.final == "perfect" && m.trials.count == 8, "backspace across word")
+    m.press("⌫"); check(m.composer.shown == "perfec", "shorten")
+    app.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
+    let count = m.steps.count
     m.press("i")
-    check(!m.running && m.steps.count==count,"pause on blur")
-    m.start();m.page = .rules;m.press("l")
-    check(!m.running && m.steps.count==count,"settings never traced")
+    check(!m.running && m.steps.count == count, "pause on blur")
+    m.start(); m.page = .rules; m.press("l")
+    check(!m.running && m.steps.count == count, "settings never traced")
     m.reset()
-    check(m.steps.isEmpty && m.trials.isEmpty,"clear")
-    m.saveTests=true
+    check(m.steps.isEmpty && m.trials.isEmpty, "clear")
+    m.saveTests = true
     m.lesson("")
     m.forgetCorrections()
     render("free-idle")
     m.start()
-    func chooseTaxi(_ prefix:String=""){
-        keys(prefix+"y;,i")
-        guard let index=m.composer.readings.dropFirst(2).firstIndex(of:"taxi") else{
-            check(false,"taxi offered");return
+    func chooseTaxi(_ prefix: String = "") {
+        keys(prefix + "y;,i")
+        guard let index = m.composer.readings.dropFirst(2).firstIndex(of: "taxi") else {
+            check(false, "taxi offered"); return
         }
         m.pick(index)
         m.press("Space")
     }
     chooseTaxi("a")
-    check(m.freeCorrections==0,"a key from the other hand excludes the whole word")
+    check(m.freeCorrections == 0, "a key from the other hand excludes the whole word")
     chooseTaxi()
-    check(m.freeCorrections==1,"one selected substitution")
+    check(m.freeCorrections == 1, "one selected substitution")
     m.press("⌫")
-    check(m.freeCorrections==0 && m.settings.practiceCounts==nil,"reopening withdraws the correction")
+    check(m.freeCorrections == 0 && m.settings.practiceCounts == nil, "reopening withdraws the correction")
     m.press("Space")
     keys("y;,i ")
-    check(m.freeCorrections==0,"no self-training on defaults")
-    m.setTarget("taxi",for:m.trials.last!.id)
-    check(m.freeCorrections==1,"a target supplies a training label")
+    check(m.freeCorrections == 0, "no self-training on defaults")
+    m.setTarget("taxi", for: m.trials.last!.id)
+    check(m.freeCorrections == 1, "a target supplies a training label")
     chooseTaxi()
-    check(m.settings.activeProfile?.substitutions["x,"]==nil,"wait for repeated slips")
+    check(m.settings.activeProfile?.substitutions["x,"] == nil, "wait for repeated slips")
     chooseTaxi()
-    check(m.freeCorrections==3 && m.settings.activeProfile?.substitutions["x,"] != nil,"practice teaches repeated slips")
+    check(
+        m.freeCorrections == 3 && m.settings.activeProfile?.substitutions["x,"] != nil,
+        "practice teaches repeated slips")
     render("free-learning")
-    let snapshot=try! JSONEncoder().encode(m.settings)
-    let restored=try! JSONDecoder().decode(Settings.self,from:snapshot)
-    check(restored.activeProfile?.substitutions["x,"] != nil && !String(decoding:snapshot,as:UTF8.self).contains("taxi"),"profile survives relaunch without words")
+    let snapshot = try! JSONEncoder().encode(m.settings)
+    let restored = try! JSONDecoder().decode(Settings.self, from: snapshot)
+    check(
+        restored.activeProfile?.substitutions["x,"] != nil
+            && !String(decoding: snapshot, as: UTF8.self).contains("taxi"),
+        "profile survives relaunch without words")
     keys("ni,y ")
-    check(m.trials.last?.chosen=="next","correction transfers to a different word immediately")
+    check(m.trials.last?.chosen == "next", "correction transfers to a different word immediately")
     m.forgetCorrections()
-    check(m.freeCorrections==0 && m.settings.activeProfile==nil,"forget clears practice counts")
-    m.settings.learn=false
+    check(m.freeCorrections == 0 && m.settings.activeProfile == nil, "forget clears practice counts")
+    m.settings.learn = false
     chooseTaxi()
-    check(m.freeCorrections==0 && m.settings.practiceCounts==nil,"disabled learning")
-    m.settings.learn=true
+    check(m.freeCorrections == 0 && m.settings.practiceCounts == nil, "disabled learning")
+    m.settings.learn = true
     m.reset()
-    m.start();keys("y;,");m.press("⌫");keys(".i ")
-    check(m.freeCorrections==1,"single deliberate backspace and retype")
+    m.start(); keys("y;,"); m.press("⌫"); keys(".i ")
+    check(m.freeCorrections == 1, "single deliberate backspace and retype")
     m.forgetCorrections()
     m.reset()
-    m.saveTests=false
-    for _ in 0..<3 {m.lesson("taxi");m.start();keys("y;,i ")}
-    check(m.settings.activeProfile?.substitutions["x,"] != nil,"guided learning without History")
+    m.saveTests = false
+    for _ in 0..<3 { m.lesson("taxi"); m.start(); keys("y;,i ") }
+    check(m.settings.activeProfile?.substitutions["x,"] != nil, "guided learning without History")
     m.forgetCorrections()
-    m.lesson("taxi");m.start();keys("y;");m.pause();m.settings.learn=false
-    m.settings.learn=true;m.start();keys(",i ")
-    check(m.settings.practiceCounts==nil,"paused learning cannot train on a resumed test")
-    check(!PracticeSlip.missingRepeat(typed:Array("hil"),expected:Array("hill")),"an accepted prefix is not a missed repeat")
-    check(PracticeSlip.missingRepeat(typed:Array("ou"),expected:Array("ouu"),accepted:false),"an unfinished repeated key in a guided miss is evidence")
-    check(PracticeSlip.missingRepeat(typed:Array("ouk"),expected:Array("oouk")),"work is missing a repeated physical key")
+    m.lesson("taxi"); m.start(); keys("y;"); m.pause(); m.settings.learn = false
+    m.settings.learn = true; m.start(); keys(",i ")
+    check(m.settings.practiceCounts == nil, "paused learning cannot train on a resumed test")
+    check(
+        !PracticeSlip.missingRepeat(typed: Array("hil"), expected: Array("hill")),
+        "an accepted prefix is not a missed repeat")
+    check(
+        PracticeSlip.missingRepeat(typed: Array("ou"), expected: Array("ouu"), accepted: false),
+        "an unfinished repeated key in a guided miss is evidence")
+    check(
+        PracticeSlip.missingRepeat(typed: Array("ouk"), expected: Array("oouk")),
+        "work is missing a repeated physical key")
     m.reset()
-    m.saveTests=true
-    m.lesson("");m.start();keys("pun,u;yion. ")
-    check(m.trials.first?.chosen=="punctuation.","Lab retains punctuation after repairs")
-    check(!FileManager.default.fileExists(atPath:m.reportsFolder.path),"no automatic free typing archive")
-    check(m.running && m.freeCorrections==0,"free typing needs no manual save and ignores guesses")
+    m.saveTests = true
+    m.lesson(""); m.start(); keys("pun,u;yion. ")
+    check(m.trials.first?.chosen == "punctuation.", "Lab retains punctuation after repairs")
+    check(!FileManager.default.fileExists(atPath: m.reportsFolder.path), "no automatic free typing archive")
+    check(m.running && m.freeCorrections == 0, "free typing needs no manual save and ignores guesses")
     m.lesson("hello")
     m.start()
     keys("hillo ")
-    let guidedOnly=try! decoder.decode(Report.self,from:m.data())
-    check(guidedOnly.trials.map(\.chosen)==["hello"] && m.trials.count==2,"test export omits free typing")
-    let file=m.exported!
-    m.testScope=false
-    check(m.exported==nil,"session excludes the saved test link")
-    m.testScope=true
-    m.page = .exercises;m.page = .results
-    check(m.exported==file,"report link survives navigation and scope changes")
-    let saved=try! decoder.decode(Report.self,from:Data(contentsOf:file))
-    check(saved.test?.passage=="hello" && saved.trials.count==1 && saved.trials[0].steps.count==6 && saved.draft.isEmpty,"guided archive has full trace")
-    check(saved.test?.keyScore==KeyScore(correct:5,total:5),"saved key counts")
-    check(m.results.keyScore==KeyScore(correct:5,total:5),"guided scope")
-    m.testScope=false
-    check(m.results.keyScore==KeyScore(correct:5,total:5),"free typing excluded from session key score")
-    m.testScope=true
+    let guidedOnly = try! decoder.decode(Report.self, from: m.data())
+    check(guidedOnly.trials.map(\.chosen) == ["hello"] && m.trials.count == 2, "test export omits free typing")
+    let file = m.exported!
+    m.testScope = false
+    check(m.exported == nil, "session excludes the saved test link")
+    m.testScope = true
+    m.page = .exercises; m.page = .results
+    check(m.exported == file, "report link survives navigation and scope changes")
+    let saved = try! decoder.decode(Report.self, from: Data(contentsOf: file))
+    check(
+        saved.test?.passage == "hello" && saved.trials.count == 1 && saved.trials[0].steps.count == 6
+            && saved.draft.isEmpty, "guided archive has full trace")
+    check(saved.test?.keyScore == KeyScore(correct: 5, total: 5), "saved key counts")
+    check(m.results.keyScore == KeyScore(correct: 5, total: 5), "guided scope")
+    m.testScope = false
+    check(m.results.keyScore == KeyScore(correct: 5, total: 5), "free typing excluded from session key score")
+    m.testScope = true
     m.retryTest()
     keys("hillo ")
-    check(file != m.exported && FileManager.default.fileExists(atPath:file.path),"retry preserves prior report")
-    m.saveTests=false
+    check(
+        file != m.exported && FileManager.default.fileExists(atPath: file.path), "retry preserves prior report")
+    m.saveTests = false
     m.retryTest()
     keys("hillo ")
-    check(m.exported==nil,"disable autosave")
+    check(m.exported == nil, "disable autosave")
     m.reset()
-    func waitForFinish(_ seconds:Double){
-        RunLoop.current.run(until:Date(timeIntervalSinceNow:seconds))
+    func waitForFinish(_ seconds: Double) {
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: seconds))
     }
-    m.lesson("should");m.start();keys("houlk ")
-    check(m.results.keyScore==KeyScore(correct:5,total:6),"missing initial costs one key")
-    m.lesson("save");m.start();keys("l;mi ")
-    check(m.results.keyScore==KeyScore(correct:4,total:4),"word ambiguity is not a physical error")
-    m.lesson("move");m.start();keys("mo,i ")
-    check(m.results.keyScore==KeyScore(correct:3,total:4),"a repaired key still counts as a slip")
-    m.lesson("perfect");m.start();keys("piuji ")
-    check(m.results.keyScore==KeyScore(correct:5,total:5),"completion credits only typed keys")
-    m.lesson("can");m.start();keys(",");m.press("⇧");keys(";n ")
-    check(m.currentText=="Can" && m.results.keyScore==KeyScore(correct:3,total:3),"capital shortcut is unscored")
-    m.lesson("hello");m.start();keys("bhillo ")
-    check(m.results.keyScore==KeyScore(correct:5,total:6),"ignored off-hand keys count once")
-    m.lesson("hello");m.start();keys("hiillo ")
-    check(m.results.keyScore==KeyScore(correct:5,total:6),"extra letter costs one key")
+    m.lesson("should"); m.start(); keys("houlk ")
+    check(m.results.keyScore == KeyScore(correct: 5, total: 6), "missing initial costs one key")
+    m.lesson("save"); m.start(); keys("l;mi ")
+    check(m.results.keyScore == KeyScore(correct: 4, total: 4), "word ambiguity is not a physical error")
+    m.lesson("move"); m.start(); keys("mo,i ")
+    check(m.results.keyScore == KeyScore(correct: 3, total: 4), "a repaired key still counts as a slip")
+    m.lesson("perfect"); m.start(); keys("piuji ")
+    check(m.results.keyScore == KeyScore(correct: 5, total: 5), "completion credits only typed keys")
+    m.lesson("can"); m.start(); keys(","); m.press("⇧"); keys(";n ")
+    check(
+        m.currentText == "Can" && m.results.keyScore == KeyScore(correct: 3, total: 3),
+        "capital shortcut is unscored")
+    m.lesson("hello"); m.start(); keys("bhillo ")
+    check(m.results.keyScore == KeyScore(correct: 5, total: 6), "ignored off-hand keys count once")
+    m.lesson("hello"); m.start(); keys("hiillo ")
+    check(m.results.keyScore == KeyScore(correct: 5, total: 6), "extra letter costs one key")
     m.reset()
-    m.lesson("water");m.start();keys("o;yiu")
-    let typedAt=m.steps.last!.ms
+    m.lesson("water"); m.start(); keys("o;yiu")
+    let typedAt = m.steps.last!.ms
     waitForFinish(0.8)
-    check(m.showingTest && m.trials.last?.chosen=="water","water finishes without trailing Space")
-    check(abs(m.trials.last!.duration-Double(typedAt)/1000)<0.02,"automatic wait excluded from speed")
-    let automatic=try! decoder.decode(Report.self,from:m.data())
-    check(automatic.inputs?.map(\.key)==["o",";","y","i","u"],"automatic finish has no phantom input")
-    m.lesson("water");m.start();keys("hillo")
+    check(m.showingTest && m.trials.last?.chosen == "water", "water finishes without trailing Space")
+    check(abs(m.trials.last!.duration - Double(typedAt) / 1000) < 0.02, "automatic wait excluded from speed")
+    let automatic = try! decoder.decode(Report.self, from: m.data())
+    check(automatic.inputs?.map(\.key) == ["o", ";", "y", "i", "u"], "automatic finish has no phantom input")
+    m.lesson("water"); m.start(); keys("hillo")
     waitForFinish(1.4)
-    check(m.showingTest && m.trials.last?.finalHit==false,"incorrect word still ends test")
-    m.lesson("water");m.start();keys("o;yi")
+    check(m.showingTest && m.trials.last?.finalHit == false, "incorrect word still ends test")
+    m.lesson("water"); m.start(); keys("o;yi")
     waitForFinish(1.4)
-    check(!m.done,"short draft stays editable")
+    check(!m.done, "short draft stays editable")
     m.press("Return")
-    check(m.showingTest,"early finish")
-    m.lesson("water");m.start();keys("o;yiu");m.pause()
+    check(m.showingTest, "early finish")
+    m.lesson("water"); m.start(); keys("o;yiu"); m.pause()
     waitForFinish(0.8)
-    check(!m.done && !m.running,"blur cancels pending finish")
-    m.start();m.press("⌫");waitForFinish(0.8)
-    check(!m.done,"backspace cancels pending finish")
-    m.lesson("move across");m.start()
+    check(!m.done && !m.running, "blur cancels pending finish")
+    m.start(); m.press("⌫"); waitForFinish(0.8)
+    check(!m.done, "backspace cancels pending finish")
+    m.lesson("move across"); m.start()
     keys("mo,")
-    check(m.keyCorrection=="V is on M" && m.nextKey=="m","show mirrored correction at first mismatch")
-    check(Passage(m).segments.first{$0.tone == .miss}?.text=="," && Passage(m).text=="mo,e across","only underline the slip and retain the rest of the word")
+    check(m.keyCorrection == "V is on M" && m.nextKey == "m", "show mirrored correction at first mismatch")
+    check(
+        Passage(m).segments.first { $0.tone == .miss }?.text == "," && Passage(m).text == "mo,e across",
+        "only underline the slip and retain the rest of the word")
     render("move-hint")
     keys("i ")
-    let firstGuess=m.trials.last!.guess
-    for _ in 0..<5 {m.press("⌫")}
+    let firstGuess = m.trials.last!.guess
+    for _ in 0..<5 { m.press("⌫") }
     keys("momi ;,uoll ")
-    check(m.results.trials.first?.guess==firstGuess && m.results.trials.first?.chosen=="move","original guess preserved after retry")
-    let retry=try! decoder.decode(Report.self,from:m.data())
-    check(retry.trials[0].keyScore==KeyScore(correct:4,total:8),"reopen is not a deletion")
-    check(retry.inputs?.filter{$0.key=="⌫"}.count==5 && retry.inputs?.count==22,"reopened keys retained")
+    check(
+        m.results.trials.first?.guess == firstGuess && m.results.trials.first?.chosen == "move",
+        "original guess preserved after retry")
+    let retry = try! decoder.decode(Report.self, from: m.data())
+    check(retry.trials[0].keyScore == KeyScore(correct: 4, total: 8), "reopen is not a deletion")
+    check(
+        retry.inputs?.filter { $0.key == "⌫" }.count == 5 && retry.inputs?.count == 22, "reopened keys retained"
+    )
     m.reset()
-    m.lesson("the light another word");m.start()
-    keys(Composer.keys(for:"the light "))
-    keys("mo,");m.press("⌫");keys(",i")
-    check(m.composer.final=="move" && m.composer.readings[3]=="voce","neighbor repair after deletion without target hint")
-    check(m.composer.presentation == .full,"keep both readings visible")
+    m.lesson("the light another word"); m.start()
+    keys(Composer.keys(for: "the light "))
+    keys("mo,"); m.press("⌫"); keys(",i")
+    check(
+        m.composer.final == "move" && m.composer.readings[3] == "voce",
+        "neighbor repair after deletion without target hint")
+    check(m.composer.presentation == .full, "keep both readings visible")
     m.composer.settings.panels = .manual
     m.press("⌘")
-    check(m.composer.final=="voce","one thumb tap cycles an already visible Lab row")
+    check(m.composer.final == "voce", "one thumb tap cycles an already visible Lab row")
     m.pick(2)
     keys(" ")
-    check(m.trials.last?.steps.last?.forecastHeads != nil,"guided forecast recorded")
-    let progress=m.position
+    check(m.trials.last?.steps.last?.forecastHeads != nil, "guided forecast recorded")
+    let progress = m.position
     m.newPassage()
-    check(m.pendingLesson != nil && !m.running && m.position==progress,"protect unfinished test between words")
-    m.pendingLesson=nil
+    check(
+        m.pendingLesson != nil && !m.running && m.position == progress, "protect unfinished test between words")
+    m.pendingLesson = nil
     m.start()
-    check(m.position==progress && m.target=="word","cancel keeps the next word")
-    var attempt=m.trials.last!
-    attempt.target="move" // The decoder test above deliberately used another target.
-    check(attempt.inputAnalysis.slips==["m","m"] && LabResults(trials:[attempt]).missedKeys.first?.0=="m","track intended key, not all deleted letters")
-    var prediction=attempt
-    prediction.steps=[]
-    check(prediction.keyScore.label=="—","predicted whole words have no key score")
-    check(attempt.keyScore==KeyScore(correct:3,total:5),"erased wrong letter counts once, selection is unscored")
-    var selection=attempt
-    selection.steps=Array(selection.steps.prefix(2))
-    var thumb=selection.steps[1]
-    thumb.ms+=1100;thumb.key="⌘"
+    check(m.position == progress && m.target == "word", "cancel keeps the next word")
+    var attempt = m.trials.last!
+    attempt.target = "move"  // The decoder test above deliberately used another target.
+    check(
+        attempt.inputAnalysis.slips == ["m", "m"] && LabResults(trials: [attempt]).missedKeys.first?.0 == "m",
+        "track intended key, not all deleted letters")
+    var prediction = attempt
+    prediction.steps = []
+    check(prediction.keyScore.label == "—", "predicted whole words have no key score")
+    check(
+        attempt.keyScore == KeyScore(correct: 3, total: 5),
+        "erased wrong letter counts once, selection is unscored")
+    var selection = attempt
+    selection.steps = Array(selection.steps.prefix(2))
+    var thumb = selection.steps[1]
+    thumb.ms += 1100; thumb.key = "⌘"
     selection.steps.append(thumb)
-    check(selection.inputAnalysis.hesitations.isEmpty,"choosing a suggestion is not hesitation")
+    check(selection.inputAnalysis.hesitations.isEmpty, "choosing a suggestion is not hesitation")
     m.reset()
-    m.trials=(0..<499).map{_ in var trial=attempt;trial.id=UUID();return trial}
-    m.lesson("hello world");m.start();keys("hillo ooulk ")
-    check(m.showingTest && m.trials.count==501 && m.results.trials.count==2,"finish the test across the history limit")
+    m.trials = (0..<499).map { _ in
+        var trial = attempt; trial.id = UUID(); return trial
+    }
+    m.lesson("hello world"); m.start(); keys("hillo ooulk ")
+    check(
+        m.showingTest && m.trials.count == 501 && m.results.trials.count == 2,
+        "finish the test across the history limit")
     m.reset()
-    var config=Settings()
+    var config = Settings()
     m.lesson("")
     m.focusPractice()
     keys("hillo ooulk yhil il ")
-    check(m.currentText=="hello world this is","free typing retains accepted words")
+    check(m.currentText == "hello world this is", "free typing retains accepted words")
     render("free")
-    m.page = .results;render("free-results");m.page = .practice;m.start()
-    m.press("⌫");m.press("⌫");m.press("⌫");m.press("⌫")
-    check(m.position==2 && m.composer.final=="this","reopen two previous words")
+    m.page = .results; render("free-results"); m.page = .practice; m.start()
+    m.press("⌫"); m.press("⌫"); m.press("⌫"); m.press("⌫")
+    check(m.position == 2 && m.composer.final == "this", "reopen two previous words")
     m.reset()
     m.focusPractice()
-    func tapModifier(_ code:UInt16,_ flag:NSEvent.ModifierFlags) {
-        for flags in [flag,[]] {
-            w.sendEvent(NSEvent.keyEvent(with:.flagsChanged,location:.zero,modifierFlags:flags,timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:w.windowNumber,context:nil,characters:"",charactersIgnoringModifiers:"",isARepeat:false,keyCode:code)!)
+    func tapModifier(_ code: UInt16, _ flag: NSEvent.ModifierFlags) {
+        for flags in [flag, []] {
+            w.sendEvent(
+                NSEvent.keyEvent(
+                    with: .flagsChanged, location: .zero, modifierFlags: flags,
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil,
+                    characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code)!)
         }
     }
-    keys("hillo");tapModifier(61,.option)
-    check(m.pad != nil && m.hasDraft,"Option opens the pad without accepting")
+    keys("hillo"); tapModifier(61, .option)
+    check(m.pad != nil && m.hasDraft, "Option opens the pad without accepting")
     render("numbers")
     keys("n ")
-    check(m.currentText=="hello!" && m.pad==nil,"one-shot punctuation")
-    tapModifier(61,.option);keys("yu.");m.press("⌫");keys(".i")
-    check(m.currentText=="hello! 12.3","decimal editing")
-    keys(" ");m.press("⌫");m.press("⌫")
-    check(m.currentText=="hello! 12.","reopen number and erase one digit")
+    check(m.currentText == "hello!" && m.pad == nil, "one-shot punctuation")
+    tapModifier(61, .option); keys("yu."); m.press("⌫"); keys(".i")
+    check(m.currentText == "hello! 12.3", "decimal editing")
+    keys(" "); m.press("⌫"); m.press("⌫")
+    check(m.currentText == "hello! 12.", "reopen number and erase one digit")
     keys("4 ")
-    check(m.currentText=="hello! 12.4","physical digit")
-    m.tapKey("⌥");m.tapKey("u");tapModifier(60,.shift)
-    check(m.pad?.page==1,"Shift switches pages")
+    check(m.currentText == "hello! 12.4", "physical digit")
+    m.tapKey("⌥"); m.tapKey("u"); tapModifier(60, .shift)
+    check(m.pad?.page == 1, "Shift switches pages")
     render("symbols")
     keys("lio ")
-    check(m.currentText=="hello! 12.4 2:34","time")
-    keys("koiln");tapModifier(61,.option);keys("my ")
-    check(m.currentText.hasSuffix("doesn't") && m.freeCorrections==0,"contraction excluded from training")
-    m.tapKey("⌥");m.press("Esc")
-    check(m.pad==nil,"dismiss without adding a character")
+    check(m.currentText == "hello! 12.4 2:34", "time")
+    keys("koiln"); tapModifier(61, .option); keys("my ")
+    check(m.currentText.hasSuffix("doesn't") && m.freeCorrections == 0, "contraction excluded from training")
+    m.tapKey("⌥"); m.press("Esc")
+    check(m.pad == nil, "dismiss without adding a character")
     m.reset()
     m.focusPractice()
-    for _ in 0..<15 {keys("hillo ooulk yhil il ; yily ")}
+    for _ in 0..<15 { keys("hillo ooulk yhil il ; yily ") }
     render("scroll")
-    check(m.currentText.count>120 && Passage(m).text.hasPrefix(m.currentText),"full passage beyond decoder context")
-    m.expanded=true
-    RunLoop.current.run(until:Date(timeIntervalSinceNow:0.4))
+    check(
+        m.currentText.count > 120 && Passage(m).text.hasPrefix(m.currentText),
+        "full passage beyond decoder context")
+    m.expanded = true
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.4))
     render("expanded")
-    m.expanded=false
+    m.expanded = false
     m.reset()
-    let samples=eventTimes.sorted()
-    print("Key dispatch in ms",samples.count,"median",samples[samples.count/2],"p95",samples[samples.count*95/100],"max",samples.last!)
-    check(w.contentMinSize==NSSize(width:940,height:654),"window minimum preserved \(w.contentMinSize)")
-    w.setContentSize(NSSize(width:940,height:654))
+    let samples = eventTimes.sorted()
+    print(
+        "Key dispatch in ms", samples.count, "median", samples[samples.count / 2], "p95",
+        samples[samples.count * 95 / 100], "max", samples.last!)
+    check(w.contentMinSize == NSSize(width: 940, height: 654), "window minimum preserved \(w.contentMinSize)")
+    w.setContentSize(NSSize(width: 940, height: 654))
     m.lesson("perfect adaptive functionality optimizations")
     render("small")
-    check(w.contentView!.bounds.size==NSSize(width:940,height:654),"minimum window measured")
-    let small=practiceFrames
+    check(w.contentView!.bounds.size == NSSize(width: 940, height: 654), "minimum window measured")
+    let small = practiceFrames
     m.start()
     keys("p")
-    steady("small-live",small)
+    steady("small-live", small)
     m.requestLesson("")
-    check(m.pendingLesson?.text=="" && !m.running && m.composer.raw=="p","switch must preserve draft until confirmed")
-    m.pendingLesson=nil
-    check(m.composer.raw=="p" && m.steps.count==1,"cancel keeps word")
+    check(
+        m.pendingLesson?.text == "" && !m.running && m.composer.raw == "p",
+        "switch must preserve draft until confirmed")
+    m.pendingLesson = nil
+    check(m.composer.raw == "p" && m.steps.count == 1, "cancel keeps word")
     m.lesson("")
     m.start()
     keys("ooulk")
-    let optionDown=NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:.option,timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:w.windowNumber,context:nil,characters:"\u{f701}",charactersIgnoringModifiers:"\u{f701}",isARepeat:false,keyCode:125)!
+    let optionDown = NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: .option,
+        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil,
+        characters: "\u{f701}", charactersIgnoringModifiers: "\u{f701}", isARepeat: false, keyCode: 125)!
     w.sendEvent(optionDown)
-    check(m.composer.final=="world" && m.steps.last?.key=="⌥↓","Option Down cycles")
-    steady("small-free",small)
-    tapModifier(61,.option)
-    steady("small-numbers",small)
-    tapModifier(60,.shift)
-    steady("small-symbols",small)
+    check(m.composer.final == "world" && m.steps.last?.key == "⌥↓", "Option Down cycles")
+    steady("small-free", small)
+    tapModifier(61, .option)
+    steady("small-numbers", small)
+    tapModifier(60, .shift)
+    steady("small-symbols", small)
     m.press("Esc")
-    check(m.composer.final=="world","pad keeps the selected word")
-    keys(String(repeating:"l",count:43))
-    steady("small-long",small)
+    check(m.composer.final == "world", "pad keeps the selected word")
+    keys(String(repeating: "l", count: 43))
+    steady("small-long", small)
     m.reset()
-    config.rules=[AppRule(id:"test.editor",name:"Editor",correction:.disabled,prediction:.off)]
-    let url=URL(fileURLWithPath:"build/test-settings.json")
-    try! config.save(to:url)
-    let copy=try! Settings.read(from:url)
-    check(copy.forApp("test.editor").correction == .disabled && copy.forApp("other").correction == .balanced,"per-app preferences")
-    let lines=PracticeDeck.pairs.flatMap(\.lines)
-    check(Set(lines).count==200 && lines.count==200,"unique practice library")
-    var unavailable=Set<String>()
+    config.rules = [AppRule(id: "test.editor", name: "Editor", correction: .disabled, prediction: .off)]
+    let url = URL(fileURLWithPath: "build/test-settings.json")
+    try! config.save(to: url)
+    let copy = try! Settings.read(from: url)
+    check(
+        copy.forApp("test.editor").correction == .disabled && copy.forApp("other").correction == .balanced,
+        "per-app preferences")
+    let lines = PracticeDeck.pairs.flatMap(\.lines)
+    check(Set(lines).count == 200 && lines.count == 200, "unique practice library")
+    var unavailable = Set<String>()
     for pair in PracticeDeck.pairs {
-        check(pair.lines.count==2,"two sentences per scene")
-        for passage in [pair.lines.joined(separator:" "),pair.lines[1]] {
-          var c=Composer()
-          for word in passage.split(separator:" ").map(String.init) {
-            check(word.allSatisfy{$0.isASCII && $0.isLowercase && $0.isLetter},"only guided keys")
-            for key in Composer.keys(for:word){c.append(String(key))}
-            if let index=c.readings.dropFirst(2).firstIndex(where:{$0.lowercased()==word}){
-                c.choice=index
-            } else {unavailable.insert(word)}
-            _=c.finish(space:true)
-          }
+        check(pair.lines.count == 2, "two sentences per scene")
+        for passage in [pair.lines.joined(separator: " "), pair.lines[1]] {
+            var c = Composer()
+            for word in passage.split(separator: " ").map(String.init) {
+                check(word.allSatisfy { $0.isASCII && $0.isLowercase && $0.isLetter }, "only guided keys")
+                for key in Composer.keys(for: word) { c.append(String(key)) }
+                if let index = c.readings.dropFirst(2).firstIndex(where: { $0.lowercased() == word }) {
+                    c.choice = index
+                } else {
+                    unavailable.insert(word)
+                }
+                _ = c.finish(space: true)
+            }
         }
     }
-    check(unavailable.isEmpty,"unreachable exercise words \(unavailable.sorted())")
-    var stream=PracticeDeck()
+    check(unavailable.isEmpty, "unreachable exercise words \(unavailable.sorted())")
+    var stream = PracticeDeck()
     for mode in CollectionMode.allCases {
         for length in PracticeDeck.lengths {
-            let sample=stream.draw(mode,length:length)
-            check(sample.ids.allSatisfy{mode == .adaptive || mode == .mix || PracticeDeck.pairs[$0].mode==mode},"category filter")
-            check(sample.ids.count==(length+1)/2 && Set(sample.ids).count==sample.ids.count,"length and distinct pairs")
-            if length==1 {check(lines.contains(sample.text),"single sentence")}
+            let sample = stream.draw(mode, length: length)
+            check(
+                sample.ids.allSatisfy {
+                    mode == .adaptive || mode == .mix || PracticeDeck.pairs[$0].mode == mode
+                }, "category filter")
+            check(
+                sample.ids.count == (length + 1) / 2 && Set(sample.ids).count == sample.ids.count,
+                "length and distinct pairs")
+            if length == 1 { check(lines.contains(sample.text), "single sentence") }
             stream.accept(sample)
-            check(stream.mode==mode && stream.length==length,"selection persists on next draw")
+            check(stream.mode == mode && stream.length == length, "selection persists on next draw")
         }
     }
-    var rotation=PracticeDeck(),seen=Set<String>()
+    var rotation = PracticeDeck(), seen = Set<String>()
     for _ in 0..<100 {
-        let next=rotation.draw(.mix)
-        check(seen.insert(next.text).inserted,"no repeats before exhaustion")
+        let next = rotation.draw(.mix)
+        check(seen.insert(next.text).inserted, "no repeats before exhaustion")
         rotation.accept(next)
     }
-    check(!rotation.draw(length:4).text.isEmpty,"restart exhausted deck")
-    var singles=PracticeDeck()
+    check(!rotation.draw(length: 4).text.isEmpty, "restart exhausted deck")
+    var singles = PracticeDeck()
     for _ in 0..<50 {
-        let next=singles.draw(.messages,length:1)
-        check(seen.insert(next.text).inserted,"rotate through every single sentence")
+        let next = singles.draw(.messages, length: 1)
+        check(seen.insert(next.text).inserted, "rotate through every single sentence")
         singles.accept(next)
     }
-    m.saveTests=true
-    m.lesson("move");m.start();keys("hillo ")
-    var adaptive=PracticeDeck()
-    adaptive.restore(from:m.reportsFolder)
-    check(adaptive.focus.first=="move" && adaptive.draw().text.split(separator:" ").contains("move"),"restore missed word from local reports")
-    m.saveTests=false
-    let previous=m.exercise,history=m.trials.count
+    m.saveTests = true
+    m.lesson("move"); m.start(); keys("hillo ")
+    var adaptive = PracticeDeck()
+    adaptive.restore(from: m.reportsFolder)
+    check(
+        adaptive.focus.first == "move" && adaptive.draw().text.split(separator: " ").contains("move"),
+        "restore missed word from local reports")
+    m.saveTests = false
+    let previous = m.exercise, history = m.trials.count
     m.nextTest()
-    check(m.exercise != previous && m.page == .practice && m.running && m.trials.count==history,"next test keeps results")
+    check(
+        m.exercise != previous && m.page == .practice && m.running && m.trials.count == history,
+        "next test keeps results")
     keys("o")
-    m.newPassage(.stories,length:4)
-    check(m.pendingLesson?.mode == .stories && m.composer.raw=="o" && m.deck.mode != .stories,"cancel keeps text and mode")
+    m.newPassage(.stories, length: 4)
+    check(
+        m.pendingLesson?.mode == .stories && m.composer.raw == "o" && m.deck.mode != .stories,
+        "cancel keeps text and mode")
     m.select(m.pendingLesson!)
-    check(m.collection == .stories && m.deck.length==4 && !m.running && m.expanded,"long passage starts expanded")
-    RunLoop.current.run(until:Date(timeIntervalSinceNow:0.25))
+    check(
+        m.collection == .stories && m.deck.length == 4 && !m.running && m.expanded,
+        "long passage starts expanded")
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.25))
     render("collection")
     for key in PracticeDeck.layout(.left).joined() {
-        let drill=adaptive.drill(key).text.split(separator:" ")
-        check(drill.count==8 && drill.allSatisfy{Composer.keys(for:String($0),hand:.left).contains(key)},"left drill for \(key)")
+        let drill = adaptive.drill(key).text.split(separator: " ")
+        check(
+            drill.count == 8 && drill.allSatisfy { Composer.keys(for: String($0), hand: .left).contains(key) },
+            "left drill for \(key)")
     }
-    for key in PracticeDeck.rows.flatMap({$0}) {
-        let words=adaptive.drill(key).text.split(separator:" ").map(String.init)
-        check(Set(words).count==8 && words.allSatisfy{Composer.keys(for:$0).contains(key)},"eight distinct words for \(key)")
+    for key in PracticeDeck.rows.flatMap({ $0 }) {
+        let words = adaptive.drill(key).text.split(separator: " ").map(String.init)
+        check(
+            Set(words).count == 8 && words.allSatisfy { Composer.keys(for: $0).contains(key) },
+            "eight distinct words for \(key)")
     }
-    for word in Set(PracticeDeck.targets.values.flatMap({$0})) {
-        var c=Composer()
-        for key in Composer.keys(for:word){c.append(String(key))}
-        check(c.readings.dropFirst(2).contains{$0.lowercased()==word},"drill word must be selectable: \(word)")
+    for word in Set(PracticeDeck.targets.values.flatMap({ $0 })) {
+        var c = Composer()
+        for key in Composer.keys(for: word) { c.append(String(key)) }
+        check(
+            c.readings.dropFirst(2).contains { $0.lowercased() == word },
+            "drill word must be selectable: \(word)")
     }
     m.reset()
     m.lesson("hello world")
-    m.expanded=false
+    m.expanded = false
     m.settings.hand = .left
-    check(m.keyHint=="gessw","left-hand hints refresh on a settings change")
+    check(m.keyHint == "gessw", "left-hand hints refresh on a settings change")
     render("left")
-    check(practiceFrames["g"] != nil,"left-hand guide is available")
+    check(practiceFrames["g"] != nil, "left-hand guide is available")
     m.start()
     keys("f")
     m.press("⌫")
     keys("gessw wwrsd ")
-    check(m.showingTest && m.currentText=="hello world","left-handed completion: \(m.page) text=\(m.currentText), key=\(w.isKeyWindow), position=\(m.position), running=\(m.running)")
-    check(m.results.keyScore==KeyScore(correct:10,total:11),"weighted left-hand score with correction")
-    check(m.currentTrials.first?.inputAnalysis.slips==["g"],"left-handed mistake analysis")
+    check(
+        m.showingTest && m.currentText == "hello world",
+        "left-handed completion: \(m.page) text=\(m.currentText), key=\(w.isKeyWindow), position=\(m.position), running=\(m.running)"
+    )
+    check(m.results.keyScore == KeyScore(correct: 10, total: 11), "weighted left-hand score with correction")
+    check(m.currentTrials.first?.inputAnalysis.slips == ["g"], "left-handed mistake analysis")
     m.settings.hand = .right
     m.reset()
     m.lesson("watch the light move across the water")
     m.start()
-    keys(Composer.keys(for:"watch the "))
+    keys(Composer.keys(for: "watch the "))
     keys("lihjy ")
-    keys(Composer.keys(for:"move across the water "))
-    check(m.showingTest,"synthetic history ready")
-    var sample=try! decoder.decode(Report.self,from:m.data())
-    let archiveEncoder=JSONEncoder()
+    keys(Composer.keys(for: "move across the water "))
+    check(m.showingTest, "synthetic history ready")
+    var sample = try! decoder.decode(Report.self, from: m.data())
+    let archiveEncoder = JSONEncoder()
     archiveEncoder.dateEncodingStrategy = .iso8601
     for i in 0..<4 {
         for j in sample.trials.indices {
-            sample.trials[j].duration=Double(5-i)*0.44+Double(j%3)*0.15
-            for k in sample.trials[j].steps.indices {sample.trials[j].steps[k].ms=k*130}
+            sample.trials[j].duration = Double(5 - i) * 0.44 + Double(j % 3) * 0.15
+            for k in sample.trials[j].steps.indices { sample.trials[j].steps[k].ms = k * 130 }
         }
-        let stats=LabResults(trials:sample.trials)
-        sample.test?.wpm=stats.wpm
-        sample.test?.rawWPM=stats.rawWPM
-        sample.test?.completedAt=Date().addingTimeInterval(Double(i-4)*3600)
-        let file=m.reportsFolder.appending(path:"Zerkalo-2025-01-0\(i+1).json")
-        var fixture=sample
-        if i==0 {
-            fixture.test?.keyScore=nil
-            for j in fixture.trials.indices {fixture.trials[j].offHandKeys=nil}
+        let stats = LabResults(trials: sample.trials)
+        sample.test?.wpm = stats.wpm
+        sample.test?.rawWPM = stats.rawWPM
+        sample.test?.completedAt = Date().addingTimeInterval(Double(i - 4) * 3600)
+        let file = m.reportsFolder.appending(path: "Zerkalo-2025-01-0\(i+1).json")
+        var fixture = sample
+        if i == 0 {
+            fixture.test?.keyScore = nil
+            for j in fixture.trials.indices { fixture.trials[j].offHandKeys = nil }
         }
-        try! archiveEncoder.encode(fixture).write(to:file)
-        let restored=SavedTest.read(file)!
-        check(restored.test?.keyScore==stats.keyScore && LabResults(trials:restored.trials).keyScore==stats.keyScore,"legacy and new reports agree")
+        try! archiveEncoder.encode(fixture).write(to: file)
+        let restored = SavedTest.read(file)!
+        check(
+            restored.test?.keyScore == stats.keyScore
+                && LabResults(trials: restored.trials).keyScore == stats.keyScore,
+            "legacy and new reports agree")
     }
-    try! Data("{}".utf8).write(to:m.reportsFolder.appending(path:"Zerkalo-2024-ignore.json"))
-    let training=m.reportsFolder.appending(path:"learning")
-    try! FileManager.default.createDirectory(at:training,withIntermediateDirectories:true)
-    func fixture(_ n:Int,_ words:String,_ physical:[String],hand:TypingHand = .right,learn:Bool=true){
-        var example=sample
-        example.test?.passage=words
-        example.test?.learn=learn
-        example.trials=zip(words.split(separator:" "),physical).map{word,raw in
-            var trial=sample.trials[0]
-            trial.id=UUID();trial.hand=hand;trial.target=String(word);trial.raw=raw
+    try! Data("{}".utf8).write(to: m.reportsFolder.appending(path: "Zerkalo-2024-ignore.json"))
+    let training = m.reportsFolder.appending(path: "learning")
+    try! FileManager.default.createDirectory(at: training, withIntermediateDirectories: true)
+    func fixture(_ n: Int, _ words: String, _ physical: [String], hand: TypingHand = .right, learn: Bool = true)
+    {
+        var example = sample
+        example.test?.passage = words
+        example.test?.learn = learn
+        example.trials = zip(words.split(separator: " "), physical).map { word, raw in
+            var trial = sample.trials[0]
+            trial.id = UUID(); trial.hand = hand; trial.target = String(word); trial.raw = raw
             return trial
         }
-        try! archiveEncoder.encode(example).write(to:training.appending(path:"Zerkalo-2026-01-0\(n).json"))
+        try! archiveEncoder.encode(example).write(to: training.appending(path: "Zerkalo-2026-01-0\(n).json"))
     }
-    func trained()->[String:PracticeProfile]{PracticeLearning.profiles(in:training,after:nil)}
-    fixture(1,"box box should",["no,","no,","houlk"])
-    fixture(2,"box should",["no,","houlk"],learn:false)
-    check(trained().isEmpty,"same-session repetitions and disabled tests cannot activate learning")
-    try! FileManager.default.copyItem(at:training.appending(path:"Zerkalo-2026-01-01.json"),to:training.appending(path:"Zerkalo-2026-01-01-copy.json"))
-    check(trained().isEmpty,"copied reports cannot amplify a correction")
-    fixture(3,"box should",["no,","houlk"])
-    check(trained()["Right"]?.substitutions["x,"] != nil && trained()["Right"]?.omissions.isEmpty==true,"two runs learn a key")
-    fixture(4,"should",["houlk"])
-    check(trained()["Right"]?.omissions["houlk"]=="should","repeated missing initial")
-    fixture(7,"our",["ou"])
-    check(trained()["Right"]?.missedRepeats==false,"one missed double is not a habit")
-    fixture(8,"turned",["yunik"])
-    check(trained()["Right"]?.missedRepeats==true,"missed repeats transfer across words")
-    fixture(5,"dog",["dsg"],hand:.left)
-    fixture(6,"dog",["dsg"],hand:.left)
-    check(trained()["Left"]?.substitutions["os"] != nil && trained()["Right"]?.substitutions["os"]==nil,"hands learn independently")
-    check(PracticeLearning.profiles(in:training,after:Date()).isEmpty,"forget does not resurrect saved rules")
-    let entries=SavedTest.summaries(in:m.reportsFolder)
-    check(entries.count==7,"completed reports only")
-    let slip=RecurringSlip.mostFrequent(in:entries)
-    check(slip?.pattern.word=="light" && slip?.pattern.expected=="h" && slip?.count==4,"count slips by test")
-    let archived=entries.first{$0.details.passage==m.exercise}!
-    check(archived.comparison(in:entries)?.hasPrefix("+")==true,"previous run comparison")
-    m.reset();m.lesson("hello world");m.start();keys("hi")
+    func trained() -> [String: PracticeProfile] { PracticeLearning.profiles(in: training, after: nil) }
+    fixture(1, "box box should", ["no,", "no,", "houlk"])
+    fixture(2, "box should", ["no,", "houlk"], learn: false)
+    check(trained().isEmpty, "same-session repetitions and disabled tests cannot activate learning")
+    try! FileManager.default.copyItem(
+        at: training.appending(path: "Zerkalo-2026-01-01.json"),
+        to: training.appending(path: "Zerkalo-2026-01-01-copy.json"))
+    check(trained().isEmpty, "copied reports cannot amplify a correction")
+    fixture(3, "box should", ["no,", "houlk"])
+    check(
+        trained()["Right"]?.substitutions["x,"] != nil && trained()["Right"]?.omissions.isEmpty == true,
+        "two runs learn a key")
+    fixture(4, "should", ["houlk"])
+    check(trained()["Right"]?.omissions["houlk"] == "should", "repeated missing initial")
+    fixture(7, "our", ["ou"])
+    check(trained()["Right"]?.missedRepeats == false, "one missed double is not a habit")
+    fixture(8, "turned", ["yunik"])
+    check(trained()["Right"]?.missedRepeats == true, "missed repeats transfer across words")
+    fixture(5, "dog", ["dsg"], hand: .left)
+    fixture(6, "dog", ["dsg"], hand: .left)
+    check(
+        trained()["Left"]?.substitutions["os"] != nil && trained()["Right"]?.substitutions["os"] == nil,
+        "hands learn independently")
+    check(
+        PracticeLearning.profiles(in: training, after: Date()).isEmpty, "forget does not resurrect saved rules")
+    let entries = SavedTest.summaries(in: m.reportsFolder)
+    check(entries.count == 7, "completed reports only")
+    let slip = RecurringSlip.mostFrequent(in: entries)
+    check(
+        slip?.pattern.word == "light" && slip?.pattern.expected == "h" && slip?.count == 4,
+        "count slips by test")
+    let archived = entries.first { $0.details.passage == m.exercise }!
+    check(archived.comparison(in: entries)?.hasPrefix("+") == true, "previous run comparison")
+    m.reset(); m.lesson("hello world"); m.start(); keys("hi")
     m.showArchive()
     // Return to AppKit so the asynchronous archive loader can publish.
-    DispatchQueue.main.asyncAfter(deadline:.now()+0.7) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
         render("archive")
-        UserDefaults.standard.set(false,forKey:"accuracyTrend")
+        UserDefaults.standard.set(false, forKey: "accuracyTrend")
         render("archive-speed")
-        UserDefaults.standard.removeObject(forKey:"accuracyTrend")
+        UserDefaults.standard.removeObject(forKey: "accuracyTrend")
         m.showSaved(archived)
-        check(!m.running && m.savedDetail?.stats.trials.count==7 && m.composer.raw=="hi" && m.trials.isEmpty,"history leaves live session intact")
+        check(
+            !m.running && m.savedDetail?.stats.trials.count == 7 && m.composer.raw == "hi" && m.trials.isEmpty,
+            "history leaves live session intact")
         render("saved")
-        let light=m.savedDetail!.stats.trials[2]
-        check(light.inputAnalysis.mistakes[3]=="h" && TraceView.delay(from:light.steps[0],to:light.steps[1])>=160,"replay step and timing")
-        m.selected=light
-        RunLoop.current.run(until:Date(timeIntervalSinceNow:0.4))
-        render("replay",sheet:true)
-        m.selected=nil
-        RunLoop.current.run(until:Date(timeIntervalSinceNow:0.35))
+        let light = m.savedDetail!.stats.trials[2]
+        check(
+            light.inputAnalysis.mistakes[3] == "h"
+                && TraceView.delay(from: light.steps[0], to: light.steps[1]) >= 160, "replay step and timing")
+        m.selected = light
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.4))
+        render("replay", sheet: true)
+        m.selected = nil
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.35))
         m.retrySaved(m.savedDetail!)
-        check(m.pendingLesson?.previousWPM==archived.speed && m.composer.raw=="hi","retry respects unfinished draft")
-        m.pendingLesson=nil
+        check(
+            m.pendingLesson?.previousWPM == archived.speed && m.composer.raw == "hi",
+            "retry respects unfinished draft")
+        m.pendingLesson = nil
         m.back()
-        check(m.page == .archive && m.savedDetail==nil,"back to history")
-        m.drill("h",including:"light")
-        check(m.pendingLesson?.text.hasPrefix("light ")==true,"targeted drill starts with missed word")
+        check(m.page == .archive && m.savedDetail == nil, "back to history")
+        m.drill("h", including: "light")
+        check(m.pendingLesson?.text.hasPrefix("light ") == true, "targeted drill starts with missed word")
         m.select(m.pendingLesson!)
-        check(m.words.count==8 && m.target=="light","drill ready")
-        print("Passed archive isolation, recurring slips, replay, historical retry, 15 key drills and vocabulary checks")
-        print("Passed adaptive history, collection filters, 200 sentences, draft protection, rotation and Next test")
+        check(m.words.count == 8 && m.target == "light", "drill ready")
+        print(
+            "Passed archive isolation, recurring slips, replay, historical retry, 15 key drills and vocabulary checks"
+        )
+        print(
+            "Passed adaptive history, collection filters, 200 sentences, draft protection, rotation and Next test"
+        )
         w.close()
-        RunLoop.current.run(until:Date(timeIntervalSinceNow:0.2))
-        check(NSApp.activationPolicy() == .accessory,"menu bar mode after closing")
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
+        check(NSApp.activationPolicy() == .accessory, "menu bar mode after closing")
         app.show()
-        RunLoop.current.run(until:Date(timeIntervalSinceNow:0.25))
-        check(w.isVisible && NSApp.activationPolicy() == .regular,"Dock restored on reopen")
-        print("Passed automatic completion for matched and missed final words, cancellation, chronological input trace, first guess after edits, guided hints, WPM chart, archive scope, privacy settings, retry, stable typing targets, draft protection, shortcuts, focused and paused input, lessons, session history, corrections, stats, JSON, rules, appearance, Dock and six screens")
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.25))
+        check(w.isVisible && NSApp.activationPolicy() == .regular, "Dock restored on reopen")
+        print(
+            "Passed automatic completion for matched and missed final words, cancellation, chronological input trace, first guess after edits, guided hints, WPM chart, archive scope, privacy settings, retry, stable typing targets, draft protection, shortcuts, focused and paused input, lessons, session history, corrections, stats, JSON, rules, appearance, Dock and six screens"
+        )
         exit(0)
     }
 }

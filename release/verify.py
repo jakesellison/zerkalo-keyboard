@@ -38,8 +38,8 @@ for resource in ("Welcome.rtf", "Finish.rtf"):
           "Installer text mismatch")
 
 components = [
-    ("Zerkalo", "/Library/Input Methods", "Zerkalo.app", "src"),
-    ("ZerkaloLab", "/Applications", "Zerkalo.app", "Lab"),
+    ("Zerkalo", "/Library/Input Methods", "Zerkalo.app", "keyboard"),
+    ("ZerkaloLab", "/Applications", "Zerkalo.app", "app"),
 ]
 for exe, location, bundle, src in components:
     component = base / (exe + ".pkg")
@@ -57,7 +57,7 @@ for exe, location, bundle, src in components:
         path = contents / "Resources" / name
         expected.add(path)
         if name != "ZerkaloTemplate.tiff":
-            original = Path("src" if name.endswith(".icns") else "build") / name
+            original = Path("assets" if name.endswith(".icns") else "engine") / name
             check(path.read_bytes() == original.read_bytes(), "Changed resource " + name)
     actual = set()
     for path in payload.rglob("*"):
