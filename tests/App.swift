@@ -6,7 +6,11 @@ func runChecks(_ app: AppDelegate) {
     let model = app.lab
     let legacy = try! JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(Settings()))
     precondition(legacy.hand == nil && legacy.typingHand == .right)
-    precondition(legacy.practiceCounts == nil)
+    precondition(legacy.practiceCounts == nil && legacy.smartCaps == nil)
+    var smart = legacy
+    smart.smartCaps = true
+    let savedSmart = try! JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(smart))
+    precondition(savedSmart.forApp(nil).smartCaps == true)
     var changed = legacy
     changed.hand = .left
     let loaded = try! JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(changed))
@@ -48,7 +52,7 @@ func runChecks(_ app: AppDelegate) {
     model.settings.useLearnedCorrections = false
     checkPreferences("zerkalo-settings.png")
     precondition(
-        practiceFrames["switch-Learn from Practice"] != nil
+        practiceFrames["switch-Smart Caps"] != nil && practiceFrames["switch-Learn from Practice"] != nil
             && practiceFrames["switch-Learned assistance"] != nil)
     var demo = Settings()
     var patterns = PracticeProfile()
@@ -57,11 +61,30 @@ func runChecks(_ app: AppDelegate) {
     patterns.missedRepeats = true
     demo.practiceProfiles = ["Right": patterns]
     demo.useLearnedCorrections = false
-    let samples = ProfileExample.examples(settings: demo, hand: .right)
-    print("Example types", samples.map { $0.word })
+    let samples = ProfilePattern.patterns(settings: demo, hand: .right)
+    print("Example types", samples.map { $0.label })
     precondition(samples.count == 4 && samples.filter(\.changesSpace).count == 2)
-    precondition(ProfileExample.examples(settings: demo, hand: .left).isEmpty)
-    precondition(samples.contains { $0.word == "should" && !$0.changesSpace && $0.missing == "l" })
+    precondition(ProfilePattern.patterns(settings: demo, hand: .left).isEmpty)
+    precondition(
+        samples.contains {
+            $0.examples.count == 1 && $0.examples.first?.word == "should" && !$0.changesSpace
+                && $0.examples.first?.missing == "l"
+        })
+    precondition(samples[0].label == "Comma for X" && samples[1].label == "Comma for V")
+    for (i, letter) in ["x", "v"].enumerated() {
+        let probes = samples[i].examples
+        precondition(Set(probes.map(\.word)).count == 3)
+        for sample in probes {
+            precondition(
+                sample.changesSpace && sample.after.first == sample.word && sample.before.first != sample.word)
+            precondition(
+                String(Array(sample.word)[sample.highlight!]) == letter
+                    && Array(sample.raw)[sample.highlight!] == ",")
+        }
+    }
+    precondition(
+        samples.last?.examples.count == 3
+            && samples.last?.examples.allSatisfy { !$0.changesSpace && $0.missing != nil } == true)
     precondition(demo.activeProfile == nil)
     let id = Engine.shared.decoder!.invokeMethod("voteID", withArguments: ["", "mokil", "modes"])!.toString()!
     var choices = PracticeCounts()
@@ -69,8 +92,10 @@ func runChecks(_ app: AppDelegate) {
     var personal = Settings()
     personal.practiceCounts = ["Right": choices, "Left": choices]
     for hand in TypingHand.allCases {
-        let votes = ProfileExample.examples(settings: personal, hand: hand)
-        precondition(votes.first?.after.first == "modes" && votes.first?.before.first == "model")
+        let votes = ProfilePattern.patterns(settings: personal, hand: hand)
+        precondition(
+            votes.first?.examples.first?.after.first == "modes"
+                && votes.first?.examples.first?.before.first == "model")
     }
     model.settings = demo
     model.previewProfile()
@@ -113,6 +138,67 @@ func runChecks(_ app: AppDelegate) {
     precondition(model.settings == demo)
     model.previewingProfile = false
     RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.45))
+    // Exercise the real sheet with an isolated test model. No on-disk writes.
+    let resetModel = LabModel(test: true)
+    resetModel.settings = demo
+    resetModel.settings.practiceCounts = personal.practiceCounts
+    resetModel.vocabulary = "TestEntry"
+    let populated = resetModel.settings
+    let host = NSHostingController(
+        rootView: LearningSettings(m: resetModel).padding(22).frame(width: 630).background(canvas))
+    let window = NSWindow(contentViewController: host)
+    model.page = .words
+    window.makeKeyAndOrderFront(nil)
+    settle()
+    func clickReset(_ name: String, in target: NSWindow) {
+        let frame = practiceFrames["reset-" + name]!
+        let height = target === window ? target.frame.height : target.contentView!.bounds.height
+        let point = NSPoint(x: frame.midX, y: height - frame.midY)
+        func event(_ type: NSEvent.EventType) -> NSEvent {
+            NSEvent.mouseEvent(
+                with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: target.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+        }
+        if name == "confirm", target.contentView?.hitTest(point) is NSButton {
+            NSApp.postEvent(event(.leftMouseUp), atStart: true)
+            target.sendEvent(event(.leftMouseDown))
+        } else {
+            target.sendEvent(event(.leftMouseDown))
+            target.sendEvent(event(.leftMouseUp))
+        }
+        settle()
+    }
+    for cancel in [true, false] {
+        clickReset("open", in: window)
+        guard let sheet = window.attachedSheet, let field = sheet.firstResponder as? NSTextView,
+            field.string.isEmpty
+        else { print("Reset sheet did not open with a fresh field"); exit(1) }
+        field.insertText("RESE", replacementRange: field.selectedRange())
+        settle()
+        clickReset("confirm", in: sheet)
+        precondition(window.attachedSheet != nil && resetModel.settings == populated)
+        field.insertText("T", replacementRange: field.selectedRange())
+        settle()
+        if cancel {
+            let content = sheet.contentView!
+            let image = content.bitmapImageRepForCachingDisplay(in: content.bounds)!
+            content.cacheDisplay(in: content.bounds, to: image)
+            try! image.representation(using: .png, properties: [:])!.write(
+                to: URL(fileURLWithPath: "build/reset-learning.png"))
+        }
+        clickReset(cancel ? "cancel" : "confirm", in: sheet)
+        guard window.attachedSheet == nil else { print("Could not dismiss reset sheet"); exit(1) }
+        if cancel { precondition(resetModel.settings == populated) }
+    }
+    var expected = populated
+    expected.practiceCounts = nil
+    expected.practiceProfiles = nil
+    expected.forgetPracticeBefore = resetModel.settings.forgetPracticeBefore
+    precondition(expected.forgetPracticeBefore != nil && resetModel.settings == expected)
+    precondition(resetModel.vocabulary == "TestEntry")
+    window.orderOut(nil)
+    app.window.makeKeyAndOrderFront(nil)
+    print("Verified partial confirmation, cancel, fresh field and confirmed reset of synthetic learning.")
     model.settings = original
     let preview = NSHostingView(
         rootView: SettingChoices(selection: Binding.constant(Panels.adaptive)) {}.background(canvas))

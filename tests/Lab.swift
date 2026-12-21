@@ -101,6 +101,16 @@ func runChecks(_ app: AppDelegate) {
             "every Practice capital on " + hand.rawValue)
     }
     m.reset(); m.settings.hand = .right; m.lesson(""); m.start()
+    m.settings.smartCaps = true
+    m.reset(); m.lesson(""); m.start()
+    keys("i il ")
+    check(m.currentText == "I is", "Smart Caps only capitalizes the standalone pronoun")
+    keys("hillo? ")
+    check(m.currentText == "I is hello?", "question mark in Free typing")
+    m.press("/", capital: true)
+    check(m.composer.final == "Z", "Free typing keeps Z after spaces")
+    m.settings.smartCaps = nil
+    m.reset(); m.lesson(""); m.start()
     keys("koilny koiln’y ")
     check(m.currentText == "doesn't doesn’t", "contractions in Free typing")
     m.reset(); m.lesson(""); m.start()

@@ -32,14 +32,17 @@ struct Search: View {
         case .results: "Speed, accuracy, word review and export"
         case .archive: "Saved tests, progress and replay"
         case .typing:
-            "Appearance, hand, corrections, predictions, suggestion panel, learning, learned assistance and shortcuts"
+            "Hand, Smart Caps, corrections, predictions, suggestion panel, learning, learned patterns and shortcuts"
         case .words: "Personal vocabulary and phrases"
         case .rules: "Keyboard settings for individual apps"
         }
     }
     var matches: [Page] {
         Page.allCases.filter {
-            query.isEmpty || ($0.rawValue + " " + topic($0)).localizedCaseInsensitiveContains(query)
+            query.isEmpty
+                || ($0.rawValue + " " + topic($0)
+                    + ($0 == .typing ? " appearance learned assistance reset learning" : ""))
+                    .localizedCaseInsensitiveContains(query)
         }
     }
     var current: Page? { matches.indices.contains(selection) ? matches[selection] : matches.first }

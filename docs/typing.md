@@ -52,6 +52,8 @@ For a name or sentence, hold Shift for the first key and keep typing normally. Y
 
 For initials, use Shift on each key. The printed letter comes first. Release Shift and tap Command on your typing side to switch to the mirror, then continue with the next letter or press Space. On the right, Shift + Y gives **Y**, and Command switches it to **T**. Option–Down works when the Command shortcut is off.
 
+Turn on **Typing → Smart Caps** to capitalize a standalone “i”, including before an apostrophe in “I’m”. Keep typing to make a longer word such as “is”. Press Escape to keep your original keys. With the right hand, Shift–/ directly after a committed word favors **?** when the editor can confirm the preceding letter. If both choices appear, tap Right Command to choose **Z**. After a space, Shift–/ still starts a word with **Z**. Smart Caps starts off and works independently of learning.
+
 At the beginning of a word or while spelling capitals, Shift with `;`, `,`, `.` or `/` gives **A**, **C**, **X** or **Z** on the right. Escape restores the original symbols. After an ordinary word these keys still type punctuation.
 
 ## Settings
@@ -62,7 +64,9 @@ At the beginning of a word or while spelling capitals, Shift with `;`, `,`, `.` 
 
 **Typing → Suggestion panel** changes how often you see alternatives. Adaptive shows close calls such as “would” and “world”. Always shows the list whenever possible. On demand waits for a tap of Command on your typing side. Editing can still show choices. The setting leaves the Space default unchanged.
 
-In **Typing**, turn **Learn from Practice** on to build a profile from Practice. Turn **Learned assistance** off to keep practicing without applying that profile. Standard corrections and personal dictionary entries still work. Choose **Personalization → Preview** to compare the same keys with and without your profile. Switch hands in the preview without changing how you type. You can also open this comparison from the learning counter in Free typing. **Reset learning** clears both hands.
+In **Typing**, turn **Learn from Practice** on to build a profile from Practice. Turn **Learned assistance** off to keep practicing without applying that profile. Standard corrections and personal dictionary entries still work. Choose **Learned patterns → Preview** to see how the same slip affects several example words. The highlighted key marks the slip. A word-specific omission only applies to the word shown. Switch hands in the preview without changing how you type. You can also open this comparison from the learning counter in Free typing.
+
+To permanently clear both hands, choose **Typing → Reset learning → Reset…**, type `RESET` and click **Reset learning**. This leaves your dictionary, saved History and settings intact. Past tests won’t repopulate the profile. To pause assistance without losing your profile, switch off **Learned assistance**.
 
 ## Numbers and punctuation
 

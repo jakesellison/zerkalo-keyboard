@@ -156,13 +156,19 @@ struct Composer {
         }
         return key
     }
-    mutating func appendCapital(_ key: String) {
+    mutating func appendCapital(_ key: String, followsWord: Bool = false) {
         guard let ch = key.first, settings.typingHand.handles(ch), raw.count < 48 else { return }
+        // Some editors commit a word before delivering Shift-/. An empty
+        // draft there is still the end of a word, not necessarily a new Z.
+        let preferQuestion =
+            settings.smartCaps == true && settings.typingHand == .right
+            && key == "/" && raw.isEmpty && followsWord
         let prefix = shown
         shiftedKeys[raw.count] = Self.shiftedMarks[key] ?? key.uppercased()
         if raw.isEmpty { uppercaseInitial = true }
         raw += key
         showLetterOptions(for: ch, after: prefix, uppercase: true)
+        if preferQuestion { readings = ["?", "?", "?", "Z"] }
     }
     private mutating func showLetterOptions(for ch: Character, after stem: String, uppercase: Bool) {
         endingStem = nil
@@ -250,6 +256,17 @@ struct Composer {
         {
             nearbyWord = pair.first { $0 != final }
             readings = [pair[0], pair[0]] + pair + readings.dropFirst(2).filter { !pair.contains($0) }
+        }
+        // Promote an existing pronoun reading only. Keep the raw lowercase
+        // choice available, and decode longer words from scratch as usual.
+        if settings.smartCaps == true, !normal, !literal, !afterApostrophe, !editingInitial,
+            uppercaseInitial == nil, raw.first == "i", raw.dropFirst().allSatisfy({ ",.;".contains($0) }),
+            final == raw, engine.decoder?.invokeMethod("saved", withArguments: ["i"])?.isString != true
+        {
+            let pronoun = "I" + raw.dropFirst()
+            if readings.dropFirst(2).contains(pronoun) {
+                readings = [pronoun, pronoun, pronoun] + readings.dropFirst(2).filter { $0 != pronoun }
+            }
         }
         // Only an explicit apostrophe following a word enables this bias.
         if afterApostrophe, !normal, !literal, raw.count <= 2,

@@ -17,6 +17,8 @@ The app and input method each carry the same read-only [context model](engine/co
 
 Free typing can build a personal preference above that table. For example, choose “modes” over “model” three times at the beginning of a fresh passage. With assistance enabled, “modes” can then come first there. A choice after a different word has its own count. If two choices tie, the decoder falls back to its usual ranking. The profile works with Balanced and Bold. Turning off assistance or resetting learning leaves the base model intact.
 
+Smart Caps is an optional rule for pronoun casing and Shift–/ at a word boundary. It works with learning and learned assistance switched off. Learning can discover new examples of the pattern types below. Adding a new type of mistake requires a change to the learner and decoder.
+
 ## What changes with practice
 
 | Source | Evidence | When it takes effect |
@@ -29,11 +31,13 @@ Free typing can build a personal preference above that table. For example, choos
 
 The app keeps the most recent 40 eligible saved tests for training. It checks trial identifiers, hand, word count and target alignment. Copies of a test cannot amplify its evidence. Trials containing opposite-hand letters are excluded. The two hands have separate rules. The adaptive exercise picker uses a shorter history for selecting passages and drills.
 
-In Free typing, a selected dictionary correction, a single deleted and replaced letter in a correctly typed dictionary word, or a target you enter can supply evidence. Cycling through choices replaces the contribution for that word. Reopening it withdraws the contribution. Automatic guesses and whole-word predictions never train this path. The settings contain counts by hand, letter and physical key, plus a count of missed repeats. Word choices also store counts by versioned dictionary IDs for the previous and selected word. These IDs can be mapped back to words. Clear the counts in **Typing → Reset learning → Reset**. The app does not automatically archive Free typing text.
+In Free typing, a selected dictionary correction, a single deleted and replaced letter in a correctly typed dictionary word, or a target you enter can supply evidence. Cycling through choices replaces the contribution for that word. Reopening it withdraws the contribution. Automatic guesses and whole-word predictions never train this path. The settings contain counts by hand, letter and physical key, plus a count of missed repeats. Word choices also store counts by versioned dictionary IDs for the previous and selected word. These IDs can be mapped back to words. In **Typing → Reset learning**, choose **Reset…**, type `RESET` and click **Reset learning** to clear counts and patterns for both hands. A cutoff prevents earlier reports from retraining the profile. The app does not automatically archive Free typing text.
 
 ## Previewing changes
 
-Open **Typing → Personalization → Preview**. The comparison runs a separate copy of the local decoder with Balanced corrections. It uses example words from the dictionary and the selected hand’s saved preferences. Each pair shows the Space choice and up to one alternative. Dashed keys mark omissions. A highlighted key marks a substitution. Personalization can add a choice even when the default is unchanged.
+Open **Typing → Learned patterns → Preview**. Each tab describes a learned pattern. The preview tries up to three examples per pattern from the common dictionary. Word-specific omissions and contextual preferences show the relevant word. Highlighted keys mark substitutions and dashed keys mark omissions.
+
+For each example, a separate local decoder runs with Balanced corrections under three conditions. It compares the base model, the complete profile for that hand and the same profile with only the selected pattern removed. The preview shows a change only when removing that pattern also removes the effect. You can see whether Space changes or an extra choice appears.
 
 Counts describe the underlying pattern across eligible tests or corrections, which may involve many different words. The preview shows examples that change the results of the decoder. It excludes next-word forecasts and never trains on the example itself.
 

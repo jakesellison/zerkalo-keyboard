@@ -25,6 +25,17 @@ struct RecentWord {
 }
 
 extension InputSession {
+    // A committed word can still be adjacent to a new draft. Check only
+    // the preceding character for Shift-/, never retain it.
+    static func followsLetter(_ client: IMKTextInput) -> Bool {
+        let caret = client.selectedRange()
+        guard caret.length == 0, caret.location != NSNotFound, caret.location > 0 else { return false }
+        let range = NSRange(location: caret.location - 1, length: 1)
+        var actual = NSRange(location: NSNotFound, length: 0)
+        guard let text = client.string(from: range, actualRange: &actual), actual == range else { return false }
+        return text.last?.isLetter == true
+    }
+
     // After a host deletion, ask only for a bounded suffix at the insertion
     // point. Missing or truncated ranges fall back to single-letter choices.
     static func editedStem(_ client: IMKTextInput) -> String {

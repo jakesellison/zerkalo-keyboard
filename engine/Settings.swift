@@ -50,6 +50,7 @@ struct Settings: Codable, Equatable {
     var useThumb = true
     var undoShift = true
     var symbolShortcut: Bool?
+    var smartCaps: Bool?
     var learn = true
     // Migrate the old combined switch once. Training and use are independent thereafter.
     var learnedAssistance: Bool?

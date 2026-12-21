@@ -416,7 +416,10 @@ final class InputSession {
             commitComposition(sender); return false
         }
         if let key = state.capitalKey(e) {
-            state.appendCapital(key)
+            let adjacent =
+                key == "/" && state.settings.smartCaps == true && state.raw.isEmpty
+                && (followsWord || (state.prefix.isEmpty && Self.followsLetter(c)))
+            state.appendCapital(key, followsWord: adjacent)
             display(c)
             return true
         }

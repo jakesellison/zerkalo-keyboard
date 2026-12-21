@@ -229,6 +229,13 @@ struct Preferences: View {
                 $m.settings.prediction)
             Divider()
             choice("Suggestion panel", m.settings.panels.explanation, $m.settings.panels)
+            Divider()
+            toggle(
+                "Smart Caps",
+                m.settings.typingHand == .right
+                    ? "Capitalize “I” on its own. Prefer ? over Z after a word."
+                    : "Capitalize “I” when it stands alone.",
+                Binding(get: { m.settings.smartCaps == true }, set: { m.settings.smartCaps = $0 }))
         }.padding(.vertical, 8)
         Text("Learning").font(.headline)
         LearningSettings(m: m)
@@ -299,7 +306,7 @@ struct DictionaryView: View {
         }.padding(.vertical, 8)
     }
 }
-private struct LearningSettings: View {
+struct LearningSettings: View {
     @ObservedObject var m: LabModel
     @State private var confirm = false
 
@@ -323,27 +330,57 @@ private struct LearningSettings: View {
                     : "Your patterns stay saved. Typing uses the base model.",
                 $m.settings.useLearnedCorrections)
             Divider()
-            row("Personalization", "Compare suggestions with and without your learned patterns.") {
+            row("Learned patterns", "See how a repeated slip can change suggestions across words.") {
                 Button("Preview…") { m.previewProfile() }.buttonStyle(Action()).settingsTarget(
                     "profile-preview")
             }
             if m.settings.practiceCounts?.isEmpty == false || m.settings.practiceProfiles?.isEmpty == false {
                 Divider()
                 row("Reset learning", "Clears both hands. Keeps your dictionary and History.") {
-                    Button("Reset…") { confirm = true }.buttonStyle(Action())
+                    Button("Reset…") { confirm = true }.buttonStyle(Action()).settingsTarget("reset-open")
                 }
             }
         }.padding(.vertical, 8)
-            .alert("Reset learning for both hands?", isPresented: $confirm) {
-                Button("Cancel", role: .cancel) {}
-                Button("Reset learning", role: .destructive) {
-                    m.forgetCorrections()
-                }
-            } message: {
-                Text(
-                    "This removes your learned patterns and choice counts. Your dictionary and History stay intact."
-                )
+            .sheet(isPresented: $confirm) { ResetLearningDialog(m: m) }
+    }
+}
+struct ResetLearningDialog: View {
+    @ObservedObject var m: LabModel
+    @State private var confirmation = ""
+    @FocusState private var focused: Bool
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Reset learning for both hands?").font(.system(size: 16, weight: .semibold))
+            Text("This permanently deletes your learned patterns and word choice counts. You can’t undo it.")
+                .fixedSize(horizontal: false, vertical: true)
+            Text(
+                "Your dictionary, saved History and keyboard settings stay intact. Past tests won’t train your profile again."
+            ).caption().fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 7) {
+                Text("Type **RESET** to confirm.")
+                TextField("", text: $confirmation)
+                    .textFieldStyle(.plain).mono(14).focused($focused)
+                    .accessibilityLabel("Type RESET to confirm")
+                    .padding(.horizontal, 10).frame(height: 34)
+                    .background(plate, in: RoundedRectangle(cornerRadius: 7))
+                    .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(focused ? muted : line))
+                    .settingsTarget("reset-field")
             }
+            HStack(spacing: 10) {
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(Action())
+                    .settingsTarget("reset-cancel")
+                Button("Reset learning", role: .destructive) {
+                    guard confirmation == "RESET" else { return }
+                    m.forgetCorrections()
+                    dismiss()
+                }.buttonStyle(.borderedProminent).tint(.red)
+                    .disabled(confirmation != "RESET").settingsTarget("reset-confirm")
+            }.padding(.top, 4)
+        }.font(.system(size: 13)).foregroundStyle(ink).padding(22).frame(width: 412).background(canvas)
+            .onAppear { focused = true }
     }
 }
 struct Rules: View {

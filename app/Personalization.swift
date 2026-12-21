@@ -1,21 +1,28 @@
 import SwiftUI
 
 // Examples are generated from the common dictionary, never from typed passages.
-// Compare the same one-handed input twice on an isolated decoder. No profile
+// Compare the same one-handed input on an isolated decoder. No profile
 // changes, next-word requests or shared Practice state escape this preview.
 struct ProfileExample: Equatable {
     let word: String
-    let prefix: String
     let raw: String
     let highlight: Int?
     let missing: Character?
     let before: [String]
     let after: [String]
-    let evidence: String
     var changesSpace: Bool { before.first != after.first }
+}
 
-    static func examples(settings: Settings, hand: TypingHand, history: PracticeLearning.Evidence? = nil)
-        -> [ProfileExample]
+// Keep practice evidence on the rule. Display words are probes, never training counts.
+struct ProfilePattern: Equatable {
+    let label: String
+    let title: String
+    let evidence: String
+    let examples: [ProfileExample]
+    var changesSpace: Bool { examples.first?.changesSpace == true }
+
+    static func patterns(settings: Settings, hand: TypingHand, history: PracticeLearning.Evidence? = nil)
+        -> [ProfilePattern]
     {
         let name = hand.rawValue
         let counts = settings.practiceCounts?[name] ?? PracticeCounts()
@@ -27,7 +34,13 @@ struct ProfileExample: Equatable {
         let words = contents.split(separator: " ").prefix(10000).map(String.init)
         let decoder = Engine(hand: hand)
         let guided = history?.profile == base ? history : nil
+        var groups = [ProfilePattern]()
         var samples = [ProfileExample]()
+        func collect(_ label: String, _ title: String, _ info: String) {
+            guard !samples.isEmpty else { return }
+            groups.append(ProfilePattern(label: label, title: title, evidence: info, examples: samples))
+            samples.removeAll()
+        }
         func evidence(_ n: Int?, _ runs: Int?, _ more: Int?) -> String {
             let total = (n ?? 0) + (more ?? 0)
             guard total > 0 else { return "Learned in Practice" }
@@ -35,7 +48,7 @@ struct ProfileExample: Equatable {
             return "\(total) practice examples"
         }
         func compare(
-            _ word: String, _ raw: String, _ i: Int?, _ info: String, missing: Character? = nil,
+            _ word: String, _ raw: String, _ i: Int?, without: PracticeProfile, missing: Character? = nil,
             prefix: String = ""
         ) -> Bool {
             guard !raw.isEmpty else { return false }
@@ -55,10 +68,14 @@ struct ProfileExample: Equatable {
                 guard after.first == before.first, after.dropFirst().first == word, !before.contains(word)
                 else { return false }
             }
+            // A second learned rule can cause the same change. Credit this
+            // pattern only if removing it takes away the illustrated effect.
+            let ablated = choices(without)
+            guard missing == nil ? ablated.first != word : !ablated.contains(word) else { return false }
             samples.append(
                 ProfileExample(
-                    word: word, prefix: prefix, raw: raw, highlight: i, missing: missing,
-                    before: Array(before.prefix(2)), after: Array(after.prefix(2)), evidence: info))
+                    word: word, raw: raw, highlight: i, missing: missing,
+                    before: Array(before.prefix(2)), after: Array(after.prefix(2))))
             return true
         }
         let common = words.prefix(3000).filter { (4...9).contains($0.count) }
@@ -67,28 +84,42 @@ struct ProfileExample: Equatable {
             return a == b ? $0 < $1 : a > b
         }) {
             guard pair.count == 2, let letter = pair.first, let pressed = pair.last else { continue }
-            let names: [Character: String] = [",": "Comma", ";": "Semicolon", ".": "Period", "/": "Slash"]
-            let info =
-                "\(names[pressed] ?? pressed.uppercased()) for \(letter.uppercased()) · "
-                + evidence(guided?.counts[pair], guided?.runs[pair], counts.substitutions[pair])
+            let names: [Character: String] = [",": "comma", ";": "semicolon", ".": "period", "/": "slash"]
+            let key = names[pressed] ?? pressed.uppercased()
+            guard let expected = Composer.keys(for: String(letter), hand: hand).first else { continue }
+            let intended = names[expected] ?? expected.uppercased()
+            var without = profile
+            without.substitutions[pair] = nil
             var tries = 0
             for word in common where word.contains(letter) {
                 guard let i = Array(word).firstIndex(of: letter) else { continue }
                 var keys = Array(Composer.keys(for: word, hand: hand))
                 keys[i] = pressed
                 tries += 1
-                if compare(word, String(keys), i, info) || tries >= 24 { break }
+                _ = compare(word, String(keys), i, without: without)
+                if samples.count == 3 || tries >= 32 { break }
             }
+            let title =
+                expected == letter
+                ? "You sometimes press \(key) instead of \(letter.uppercased())."
+                : "For \(letter.uppercased()), you sometimes press \(key) instead of \(intended)."
+            collect(
+                "\(key.capitalized) for \(letter.uppercased())", title,
+                evidence(guided?.counts[pair], guided?.runs[pair], counts.substitutions[pair]))
         }
         for (raw, word) in profile.omissions.sorted(by: { $0.key < $1.key }) {
-            var info = "Skipped first key"
-            if let n = guided?.skipped[raw], let attempts = guided?.attempts[word] {
-                info = "Skipped first key · \(n) of \(attempts) attempts"
+            var without = profile
+            without.omissions[raw] = nil
+            _ = compare(word, raw, 0, without: without, missing: Composer.keys(for: word, hand: hand).first)
+            var info = "Word-specific"
+            if let n = guided?.skipped[raw], let total = guided?.attempts[word] {
+                info = "\(n) of \(total) attempts"
             }
-            _ = compare(word, raw, 0, info, missing: Composer.keys(for: word, hand: hand).first)
+            collect("First key · \(word)", "You sometimes skip the first key in “\(word)”.", info)
         }
         if profile.missedRepeats {
-            let info = "Repeated key · " + evidence(guided?.repeatCount, guided?.repeatRuns, counts.repeats)
+            var without = profile
+            without.missedRepeats = false
             var tries = 0
             for word in common {
                 var keys = Array(Composer.keys(for: word, hand: hand))
@@ -97,8 +128,12 @@ struct ProfileExample: Equatable {
                 }
                 let missing = keys.remove(at: i)
                 tries += 1
-                if compare(word, String(keys), i, info, missing: missing) || tries >= 32 { break }
+                _ = compare(word, String(keys), i, without: without, missing: missing)
+                if samples.count == 3 || tries >= 48 { break }
             }
+            collect(
+                "Repeated key", "You sometimes tap once when two letters share a key.",
+                evidence(guided?.repeatCount, guided?.repeatRuns, counts.repeats))
         }
         for (id, n) in (profile.readingVotes ?? [:]).sorted(by: { $0.key < $1.key }).prefix(48) {
             let parts = id.split(separator: ".")
@@ -106,11 +141,15 @@ struct ProfileExample: Equatable {
                 previous >= 0, previous <= words.count, target > 0 && target <= words.count
             else { continue }
             let word = words[target - 1], prefix = previous == 0 ? "" : words[previous - 1] + " "
-            _ = compare(
-                word, Composer.keys(for: word, hand: hand), nil, "\(n) explicit choices", prefix: prefix)
-            if samples.count >= 24 { break }
+            var without = profile
+            without.readingVotes?[id] = nil
+            _ = compare(word, Composer.keys(for: word, hand: hand), nil, without: without, prefix: prefix)
+            let context = previous == 0 ? "at the start" : "after “\(words[previous-1])”"
+            collect(
+                "Word choice · " + prefix + word, "You prefer “\(word)” \(context).", "\(n) explicit choices")
+            if groups.count >= 24 { break }
         }
-        return samples
+        return groups
     }
 }
 
@@ -118,14 +157,14 @@ struct PersonalizationView: View {
     @ObservedObject var m: LabModel
     @Environment(\.dismiss) private var dismiss
     @State private var selectedHand: TypingHand?
-    @State private var examples: [ProfileExample]?
+    @State private var patterns: [ProfilePattern]?
     @State private var index = 0
     private var hand: TypingHand { selectedHand ?? m.settings.typingHand }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
-                Text("Personalization preview").font(.system(size: 15, weight: .semibold))
+                Text("Learned patterns").font(.system(size: 15, weight: .semibold))
                 Spacer()
                 Text(
                     !m.settings.useLearnedCorrections
@@ -139,9 +178,9 @@ struct PersonalizationView: View {
                     }
                 }
             }
-            if let examples {
-                if examples.indices.contains(index) {
-                    ProfileComparison(examples: examples, index: $index)
+            if let patterns {
+                if patterns.indices.contains(index) {
+                    ProfileComparison(patterns: patterns, index: $index)
                 } else {
                     let stats = m.settings.practiceCounts?[hand.rawValue] ?? PracticeCounts()
                     let count = stats.applying(to: m.settings.practiceProfiles?[hand.rawValue]).count
@@ -156,21 +195,21 @@ struct PersonalizationView: View {
                                     : "Turn on Learn from Practice in Typing to start."
                         )
                         .caption()
-                    }.frame(maxWidth: .infinity, minHeight: 200)
+                    }.frame(maxWidth: .infinity, minHeight: 270)
                 }
             } else {
-                ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 200)
+                ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 270)
             }
             HStack {
-                Text("Example words · Balanced corrections").caption()
+                Text("Preview · Balanced corrections").caption()
                 Spacer()
                 Button("Done") { dismiss() }.buttonStyle(Action(primary: true)).keyboardShortcut(.defaultAction)
             }
-        }.padding(22).frame(width: 566).foregroundStyle(ink).background(canvas)
+        }.padding(22).frame(width: 606).foregroundStyle(ink).background(canvas)
             .onExitCommand { dismiss() }
             .task(id: hand) {
                 index = 0
-                examples = nil
+                patterns = nil
                 let side = hand, settings = m.settings, folder = m.reportsFolder
                 let items = await Task.detached(priority: .userInitiated) {
                     var history: PracticeLearning.Evidence?
@@ -178,96 +217,116 @@ struct PersonalizationView: View {
                         let runs = PracticeLearning.sessions(in: folder, after: settings.forgetPracticeBefore)
                         history = PracticeLearning.evidence(from: runs)[side.rawValue]
                     }
-                    return ProfileExample.examples(settings: settings, hand: side, history: history)
+                    return ProfilePattern.patterns(settings: settings, hand: side, history: history)
                 }.value
-                if !Task.isCancelled { examples = items }
+                if !Task.isCancelled { patterns = items }
             }
     }
 }
 
 struct ProfileComparison: View {
-    let examples: [ProfileExample]
+    let patterns: [ProfilePattern]
     @Binding var index: Int
+
     var body: some View {
-        let entry = examples[index]
-        VStack(alignment: .leading, spacing: 12) {
-            if examples.count <= 5 {
-                HStack(spacing: 4) {
-                    ForEach(examples.indices, id: \.self) { i in
+        let pattern = patterns[index]
+        VStack(alignment: .leading, spacing: 14) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 3) {
+                    ForEach(patterns.indices, id: \.self) { i in
                         Button {
                             index = i
                         } label: {
-                            Text(examples[i].word).lineLimit(1).padding(.horizontal, 10).frame(height: 28)
+                            Text(patterns[i].label).font(.system(size: 13, weight: .medium))
+                                .padding(.horizontal, 10).frame(height: 29)
                                 .background(
                                     index == i ? softFill : .clear, in: RoundedRectangle(cornerRadius: 7)
                                 )
                                 .foregroundStyle(index == i ? ink : muted)
-                        }.buttonStyle(.plain).accessibilityAddTraits(i == index ? .isSelected : [])
+                        }.buttonStyle(.plain).accessibilityAddTraits(index == i ? .isSelected : [])
                             .settingsTarget("profile-tab-\(i)")
                     }
-                }
-            } else {
-                FieldMenu(title: "Example", value: entry.word) {
-                    ForEach(examples.indices, id: \.self) { i in
-                        Button(examples[i].prefix + examples[i].word) { index = i }
+                }.fixedSize()
+                FieldMenu(title: "Learned pattern", value: pattern.label, width: 312) {
+                    ForEach(patterns.indices, id: \.self) { i in
+                        Button(patterns[i].label) { index = i }
                     }
                 }
             }
             Divider()
-            HStack(spacing: 5) {
-                if !entry.prefix.isEmpty { Text(entry.prefix).caption() }
-                let keys = Array(entry.raw)
-                ForEach(0..<(keys.count + (entry.missing == nil ? 0 : 1)), id: \.self) { i in
-                    let selected = entry.highlight == i
-                    let gap = selected && entry.missing != nil
-                    let offset = entry.missing != nil && i > (entry.highlight ?? 0) ? 1 : 0
-                    let key = gap ? entry.missing! : keys[i - offset]
-                    Text(String(key).uppercased()).mono(16).frame(maxWidth: 34, minHeight: 35)
-                        .foregroundStyle(gap ? muted : selected ? canvas : ink)
-                        .background(
-                            gap ? Color.clear : selected ? ink : softFill, in: RoundedRectangle(cornerRadius: 7)
-                        )
-                        .overlay {
-                            if gap {
-                                RoundedRectangle(cornerRadius: 7).strokeBorder(
-                                    muted, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                            }
-                        }.accessibilityLabel((gap ? "Skipped " : "Pressed ") + String(key))
-                }
-            }.frame(maxWidth: .infinity).padding(.vertical, 7)
-            HStack(spacing: 0) {
-                options("Base model", entry.before, entry)
-                Divider().frame(height: 54)
-                options("With your profile", entry.after, entry)
-            }.padding(.bottom, 5)
-            Divider()
-            HStack {
-                Text(entry.changesSpace ? "Changes what Space accepts" : "Adds a choice").settingsTarget(
-                    "profile-effect-\(index)")
-                Spacer()
-                Text(entry.evidence)
-            }.caption()
-        }
-    }
-    private func options(_ title: String, _ words: [String], _ entry: ProfileExample) -> some View {
-        VStack(spacing: 8) {
-            Text(title).caption()
-            HStack(spacing: 4) {
-                ForEach(words.indices, id: \.self) { i in
-                    let label = words[i] == entry.raw ? "As typed" : words[i]
-                    HStack(spacing: 6) {
-                        Text(label).lineLimit(1).minimumScaleFactor(0.8)
-                        if i == 0 { Image(systemName: "space").font(.system(size: 11)) }
-                    }.font(.system(size: 13, weight: .medium)).padding(.horizontal, 9).frame(height: 29)
-                        .foregroundStyle(i == 0 ? canvas : ink)
-                        .background(i == 0 ? ink : .clear, in: RoundedRectangle(cornerRadius: 7))
-                        .overlay {
-                            if i != 0 && !entry.changesSpace && words[i] == entry.word {
-                                RoundedRectangle(cornerRadius: 7).strokeBorder(muted)
-                            }
-                        }.accessibilityLabel((i == 0 ? "Space accepts " : "Alternative ") + label)
-                }
+            VStack(alignment: .leading, spacing: 5) {
+                Text(pattern.title).font(.system(size: 16, weight: .semibold)).fixedSize(
+                    horizontal: false, vertical: true)
+                Text(pattern.evidence).caption().settingsTarget("profile-effect-\(index)")
             }
-        }.frame(maxWidth: .infinity)
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 9) {
+                GridRow {
+                    Text("Example keys").frame(width: 228, alignment: .leading)
+                    Text("Base model").frame(width: 150, alignment: .leading)
+                    Text("With your profile").frame(width: 152, alignment: .leading)
+                }.caption()
+                ForEach(pattern.examples.indices, id: \.self) { i in
+                    let sample = pattern.examples[i]
+                    GridRow {
+                        keys(sample)
+                        choice(sample, personal: false)
+                        choice(sample, personal: true)
+                    }
+                }
+            }.padding(.top, 3)
+            Divider()
+            Label(
+                pattern.changesSpace
+                    ? "Space accepts the highlighted word" : "Extra suggestion only · Space stays the same",
+                systemImage: pattern.changesSpace ? "space" : "plus.circle"
+            ).caption()
+        }.frame(minHeight: 270, alignment: .topLeading)
+    }
+
+    private func keys(_ entry: ProfileExample) -> some View {
+        var sequence = Array(entry.raw)
+        if let missing = entry.missing, let i = entry.highlight { sequence.insert(missing, at: i) }
+        return HStack(spacing: 3) {
+            ForEach(Array(sequence.enumerated()), id: \.offset) { i, key in
+                let selected = i == entry.highlight
+                let gap = selected && entry.missing != nil
+                Text(String(key).uppercased()).mono(13).frame(maxWidth: 24, minHeight: 27)
+                    .foregroundStyle(gap ? muted : selected ? canvas : ink)
+                    .background(
+                        gap ? Color.clear : selected ? ink : softFill, in: RoundedRectangle(cornerRadius: 5)
+                    )
+                    .overlay {
+                        if gap {
+                            RoundedRectangle(cornerRadius: 5).strokeBorder(
+                                muted, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                        }
+                    }.accessibilityLabel((gap ? "Skipped " : "Pressed ") + String(key))
+            }
+        }.frame(width: 228, alignment: .leading)
+    }
+
+    private func choice(_ example: ProfileExample, personal: Bool) -> some View {
+        let word = personal ? example.word : example.before[0]
+        let typed = !personal && word == example.raw
+        var text = AttributedString(typed ? "As typed" : word)
+        if personal, let i = example.highlight, i < word.count {
+            let letter = text.characters.index(text.startIndex, offsetBy: i)
+            text[letter..<text.characters.index(after: letter)].underlineStyle = .single
+        }
+        return HStack(spacing: 4) {
+            if personal && !example.changesSpace {
+                Image(systemName: "plus").font(.system(size: 10, weight: .semibold))
+            }
+            Text(text).font(.system(size: 14, weight: personal ? .semibold : .regular))
+                .lineLimit(1).minimumScaleFactor(0.8)
+        }.padding(.horizontal, personal ? 9 : 0).frame(height: 27)
+            .foregroundStyle(personal && example.changesSpace ? canvas : ink)
+            .background(personal && example.changesSpace ? ink : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .overlay {
+                if personal && !example.changesSpace { RoundedRectangle(cornerRadius: 6).strokeBorder(muted) }
+            }
+            .accessibilityLabel(
+                (personal && !example.changesSpace ? "Extra suggestion " : "Space accepts ")
+                    + (typed ? "as typed" : word))
     }
 }
